@@ -184,9 +184,53 @@ with the actions for it, including split, zoom, swap, move, layout presets,
 rename, restart, resume and remove. An item that cannot apply is grayed out,
 and hovering it shows the reason. Other interactions:
 
-1. Drag a tab to reorder tabs; drag a project to reorder projects.
+1. Drag a tab to reorder tabs. Drag a location heading, a project or a
+   session up or down in the sidebar to reorder it: a drag starts after a
+   5-pixel move, an accent line marks the drop position, and each row stays
+   in its group (locations among locations, projects within their location,
+   sessions within their project). The state strip, the switcher and next
+   and previous session follow the sidebar's order, which is saved in
+   `layout.json`.
 2. Double-click a tab, project or session name to rename it.
 3. Typing `exit` in a shell closes its pane.
+
+### Files, images and the clipboard
+
+Files dragged from File Explorer or Finder onto a pane are typed into it as
+paths, so a shell receives them as arguments and Claude Code attaches a
+dropped image. The pane under the pointer is outlined while files are
+dragged.
+
+1. In a session on this computer, the paths themselves are typed, separated
+   by spaces and quoted when the shell needs it (double quotes on Windows,
+   single quotes on macOS), with a trailing space.
+2. In a session on a remote location, a local path means nothing to the
+   server, so each file is first streamed to the server over `ssh <host> cat
+   >` (no scp or SFTP needed), into `~/.jojo/drops/<milliseconds>/`, and the
+   server's path is typed. The pane's name bar shows the copy's progress or
+   error. Folders and files over 50 MB are refused, and drop folders older
+   than 7 days are deleted on the next upload.
+
+Windows blocks dragging from a program into one running as administrator, so
+drops onto a Jojo started with **Run as administrator** show a no-entry
+cursor.
+
+Paste (Ctrl+Shift+V, ⌘V, or **Paste** in the pane menu) pastes text when the
+clipboard holds text. When it holds an image and no text, such as a
+Win+Shift+S screenshot, Jojo saves the image as `paste-<milliseconds>.png` in
+the `pastes` folder of its settings folder and handles it like a dropped
+file: its path is typed, after uploading it for a remote session. Pasted
+images older than 7 days are deleted on the next paste. Plain Ctrl+V reaches
+the terminal unchanged.
+
+With **Copy on select** on, releasing the mouse after a selection copies it.
+Programs that turn on mouse reporting, such as Claude Code, receive mouse
+drags themselves; on Windows, holding Shift while dragging selects text in
+the terminal instead, and that selection is copied too. Claude Code copies
+its own selection through the system clipboard on this computer, and over
+SSH through the OSC 52 escape sequence, which Jojo writes to this computer's
+clipboard. OSC 52 clipboard reads are refused, so a program on a server can
+set the clipboard but not read it.
 
 ### Compacting a Claude conversation
 
@@ -198,7 +242,8 @@ the prompt on screen.
 
 ### Searching output
 
-The switcher (Ctrl+Shift+P, or the magnifier in the tab row) searches
+The switcher (Ctrl+Shift+P, or the magnifier in the sidebar's logo row)
+searches
 session names, projects, actions and snippets, and its **In output** section
 searches the terminal output of every session on every connected location,
 including scrollback. Output search is plain text and case-insensitive,
@@ -270,7 +315,13 @@ to another, use **Export configuration…** and **Import configuration…** (see
    list has one row per `Host` line. OpenSSH treats every name on a `Host`
    line as an alias of the same server, so a line such as
    `Host myserver 203.0.113.5` is one row, `myserver (203.0.113.5)`, and
-   Jojo connects with the first name.
+   Jojo connects with the first name. A server already in the sidebar
+   under any of its names is marked `(added)`; choosing it upgrades jojod
+   there and reconnects instead of adding it twice. Wildcard patterns
+   such as `*.example.dev` are listed in a separate group, **Patterns
+   (type a server name)**; choosing one fills the address with an example
+   name to replace, and Jojo warns when the typed name does not match the
+   pattern.
 2. **Username and password**: the server's host name or address, port,
    username and password. With **Set up an SSH key** checked (the default),
    Jojo creates `~/.ssh/jojo_ed25519` if it does not exist, adds its public
@@ -286,7 +337,12 @@ to another, use **Export configuration…** and **Import configuration…** (see
 The server account needs
 a normal login shell such as `/bin/bash`: a shell that runs each SSH
 connection in its own temporary container, such as RunCloud's jailed shell
-(`/bin/rc-shell`), cannot keep the daemon running.
+(`/bin/rc-shell`), cannot keep the daemon running. Jojo detects this: the
+install fails at the Start step, and an existing location stops
+retrying, shows "cannot keep sessions" and explains the cause and the fix
+(for RunCloud, change the user's shell to `/bin/bash` under System Users,
+then Reconnect). A location heading's tooltip shows its full status
+message.
 
 Adding a location runs these steps over SSH and reports each one:
 
@@ -296,7 +352,8 @@ Adding a location runs these steps over SSH and reports each one:
 3. Install: uploads the daemon to `~/.local/bin/jojod`, or upgrades an
    older one.
 4. Start: starts it with `jojod serve --daemonize` through the account's
-   login shell.
+   login shell, then connects again to check that the daemon is still
+   running.
 5. Linger: checks `loginctl` lingering. Without it, systemd may end the
    daemon and its sessions when the account's last SSH session closes; the
    step warns but does not stop the install.
@@ -311,7 +368,8 @@ Right-clicking the location and choosing **Update jojod to (version)…**
 (shown as **Restart jojod…** when the versions match) installs the app's
 daemon when the server has another version, stops the running daemon with
 `jojod shutdown`, which ends that location's sessions, and reconnects, which
-starts the new daemon. The confirmation lists the sessions that end.
+starts the new daemon. The confirmation lists the sessions that end; with
+Restore sessions on, they come back in the new daemon.
 
 When adding a project on a remote location, the dialog browses the server's
 folders. The remote daemon keeps running when the window disconnects, and the
@@ -407,15 +465,17 @@ Jojo keeps its data in plain text files; it uses no database.
 
 | File | Location (Windows) | Location (macOS) | Contents |
 |---|---|---|---|
-| Settings | `%APPDATA%\Jojo\settings.json` | `~/Library/Application Support/Jojo/` | The values on the Settings screen. |
+| Settings | `%APPDATA%\Jojo\settings.json` | `~/Library/Application Support/Jojo/` | The values on the Settings screen, and whether the sidebar is hidden. |
 | Locations | `%APPDATA%\Jojo\machines.toml` | same folder | Remote locations, with the port, key file and sign-in method of those added with a username and password. Passwords are kept in Windows Credential Manager or the macOS Keychain. |
-| Layout | `%APPDATA%\Jojo\layout.json` | same folder | Project order, tabs, split layouts and folded groups. |
+| Layout | `%APPDATA%\Jojo\layout.json` | same folder | Tabs, split layouts, the order of locations, projects and sessions, folded groups and flagged sessions. |
 | Snippets | `%APPDATA%\Jojo\snippets.json` | same folder | The snippets library, with each snippet's last placeholder values. |
+| Pasted images | `%APPDATA%\Jojo\pastes\` | same folder | Images pasted into panes, deleted after 7 days. |
 | Daemon state | `%LOCALAPPDATA%\Jojo\state.json` | `~/.jojo/state.json` | Projects and session records. |
 | Daemon endpoint | `\\.\pipe\jojo-<username>` | `~/.jojo/jojod.sock` | The connection between window and daemon. |
 
 On remote locations, the daemon is `~/.local/bin/jojod` and its state and
-socket are in `~/.jojo/`. A `layout.json`, `machines.toml` or `snippets.json`
+socket are in `~/.jojo/`; files dropped or pasted into remote sessions are
+in `~/.jojo/drops/`. A `layout.json`, `machines.toml` or `snippets.json`
 that cannot be parsed is renamed to `<name>.corrupt-<unix milliseconds>` and
 replaced with defaults, so the app still starts and the file can be repaired
 by hand.
@@ -531,6 +591,6 @@ before tagging a build.
 
 ## Status
 
-Jojo is in alpha; the current release is 0.2.16. Postponed work is listed in
+Jojo is in alpha; the current release is 0.2.22. Postponed work is listed in
 [ROADMAP.md](ROADMAP.md). Jojo is released under the MIT License; see
 [LICENSE](LICENSE).
