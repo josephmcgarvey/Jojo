@@ -181,16 +181,3 @@ performance profiler first:
 3. Animate the rainbow's colors with `filter: hue-rotate()` on the few
    decorated layers instead of a changing custom property, which the
    compositor can apply without recalculating styles.
-
-## 10. Pasting a screenshot from the clipboard
-
-**Status:** open question from the file drop work (dropping files onto a
-pane types their paths, and remote sessions get copies in
-`~/.jojo/drops/`).
-
-Claude Code reads the clipboard itself when its paste-image key is pressed.
-Jojo's own text paste (⌘V on macOS, Ctrl+Shift+V on Windows) handles only
-text, and whether Claude Code's key reaches it through Jojo is untested. A
-remote Claude Code cannot read this computer's clipboard at all; an image on
-the clipboard could be saved to a file and sent through the same upload as a
-dropped file (`app/src-tauri/src/drops.rs`).

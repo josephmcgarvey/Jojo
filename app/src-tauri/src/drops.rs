@@ -9,7 +9,7 @@
 //! first deletes the drop folders older than `KEEP_DAYS` days.
 
 use crate::ssh::{run_with_timeout, SshTarget};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The largest file copied to a server, in bytes (50 MB). The whole file is
@@ -106,9 +106,52 @@ pub async fn upload(target: &SshTarget, paths: &[String]) -> Result<Vec<String>,
     Ok(remote)
 }
 
+/// The folder that holds images pasted into a pane: `pastes` in Jojo's
+/// settings folder (`%APPDATA%\Jojo\pastes` on Windows).
+pub fn pastes_dir() -> PathBuf {
+    crate::platform::config_dir().join("pastes")
+}
+
+/// Stores a pasted image (PNG bytes) as `paste-<milliseconds>.png` in
+/// `dir` and returns its path. Files in `dir` older than KEEP_DAYS days are
+/// deleted first (errors ignored), so pastes do not accumulate.
+pub fn save_pasted_image(dir: &Path, png: &[u8]) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(dir)?;
+    let keep = Duration::from_secs(u64::from(KEEP_DAYS) * 24 * 60 * 60);
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let old = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > keep);
+            if old {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let mut path = dir.join(format!("paste-{stamp}.png"));
+    let mut n = 2;
+    while path.exists() {
+        path = dir.join(format!("paste-{stamp}-{n}.png"));
+        n += 1;
+    }
+    std::fs::write(&path, png)?;
+    Ok(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pasted_images_get_their_own_file() {
+        let dir = std::env::temp_dir().join(format!("jojo-pastes-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let first = save_pasted_image(&dir, b"\x89PNG one").unwrap();
+        let second = save_pasted_image(&dir, b"\x89PNG two").unwrap();
+        assert_ne!(first, second);
+        assert!(first.file_name().unwrap().to_str().unwrap().starts_with("paste-"));
+        assert_eq!(std::fs::read(&second).unwrap(), b"\x89PNG two");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn names_keep_only_safe_characters() {

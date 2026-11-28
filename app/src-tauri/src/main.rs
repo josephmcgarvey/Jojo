@@ -358,6 +358,18 @@ async fn upload_drops(id: String, paths: Vec<String>) -> Result<Vec<String>, Str
     jojo_app::drops::upload(&target, &paths).await
 }
 
+/// Saves an image pasted into a pane (raw PNG bytes) as a file and returns
+/// its path, which the app then types or uploads like a dropped file
+/// (drops.rs).
+#[tauri::command]
+fn save_pasted_image(request: Request<'_>) -> Result<String, String> {
+    let InvokeBody::Raw(png) = request.body() else {
+        return Err("save_pasted_image expects raw PNG bytes".into());
+    };
+    let path = jojo_app::drops::save_pasted_image(&jojo_app::drops::pastes_dir(), png).map_err(|e| format!("Cannot save the pasted image: {e}"))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn get_settings() -> Settings {
     settings::load(&settings::default_path())
@@ -533,6 +545,7 @@ fn main() {
             remove_machine,
             restart_remote_daemon,
             upload_drops,
+            save_pasted_image,
             get_settings,
             save_settings,
             local_running_sessions,
