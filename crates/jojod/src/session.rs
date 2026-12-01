@@ -397,7 +397,7 @@ mod tests {
     }
 
     fn has_line(grid: &TermGrid, want: &str) -> bool {
-        grid.visible_text().lines().any(|l| l.trim() == want)
+        has_line_text(&grid.visible_text(), want)
     }
 
     /// Blocking receive with a timeout, for tests outside an async runtime.
@@ -436,8 +436,14 @@ mod tests {
         assert_eq!(code, Some(0));
     }
 
+    /// True when a line reads `want`, alone or after a `$ ` prompt: dash
+    /// can print its first prompt after a typed-ahead command echoes, which
+    /// puts the command's output on the prompt's line ("$ jojo-hi").
     fn has_line_text(text: &str, want: &str) -> bool {
-        text.lines().any(|l| l.trim() == want)
+        text.lines().any(|l| {
+            let l = l.trim();
+            l == want || l.strip_prefix("$ ").is_some_and(|rest| rest.trim() == want)
+        })
     }
 
     #[test]

@@ -32,9 +32,15 @@ async fn start(dir: &std::path::Path) -> (Endpoint, tokio::task::JoinHandle<anyh
     let endpoint = test_endpoint(dir);
     let cfg = DaemonConfig { endpoint: endpoint.clone(), state_dir: dir.to_path_buf(), scrollback: 1000 };
     let handle = tokio::spawn(jojod::server::run(cfg));
-    for _ in 0..100 {
+    // Up to 15 seconds: shared CI machines can be slow to bind the socket.
+    for _ in 0..300 {
         if Client::connect(&endpoint).await.is_ok() {
             return (endpoint, handle);
+        }
+        // A daemon that exited (a bind error, for example) never listens;
+        // report its error instead of waiting out the loop.
+        if handle.is_finished() {
+            panic!("daemon exited before listening: {:?}", handle.await);
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
