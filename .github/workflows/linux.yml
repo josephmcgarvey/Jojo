@@ -87,9 +87,16 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-zigbuild
+      # NO_STRIP: linuxdeploy's bundled strip is older than the system
+      # libraries it copies into the AppImage and fails on their newer ELF
+      # sections ("failed to run linuxdeploy"). APPIMAGE_EXTRACT_AND_RUN lets
+      # linuxdeploy, itself an AppImage, run without FUSE.
       - name: Build the packages
-        run: pnpm tauri build --bundles deb,rpm,appimage
+        run: pnpm tauri build --verbose --bundles deb,rpm,appimage
         working-directory: app
+        env:
+          NO_STRIP: "true"
+          APPIMAGE_EXTRACT_AND_RUN: "1"
       - uses: actions/upload-artifact@v4
         with:
           name: Jojo-linux-${{ matrix.arch }}
