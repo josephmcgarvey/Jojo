@@ -9,8 +9,9 @@ Jojo is a desktop terminal application for running and supervising many
 Claude Code sessions at once, on your own computer and on Linux servers over
 SSH. It combines a terminal emulator and a terminal multiplexer in one
 window: sessions are grouped by location and project, each project has tabs,
-and each tab holds up to four split panes. Jojo runs on Windows 11 and macOS
-11 or later.
+and each tab holds up to four split panes. Jojo runs on Windows 11, macOS 11
+or later, and Linux distributions with glibc 2.35 or later (Ubuntu 22.04,
+Debian 12, Fedora 36 and later releases) on x86_64 and aarch64.
 
 Jojo has four defining properties:
 
@@ -39,6 +40,9 @@ Installers are attached to each release on the
 | `Jojo_<version>_x64-setup.exe` | Windows 11, 64-bit |
 | `Jojo_<version>_aarch64.dmg` | Mac with Apple Silicon (M1 and later) |
 | `Jojo_<version>_x64.dmg` | Mac with an Intel processor |
+| `Jojo_<version>_amd64.deb`, `Jojo_<version>_arm64.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS (x86_64, aarch64) |
+| `Jojo-<version>-1.x86_64.rpm`, `Jojo-<version>-1.aarch64.rpm` | Fedora, RHEL, openSUSE (x86_64, aarch64) |
+| `Jojo_<version>_amd64.AppImage`, `Jojo_<version>_aarch64.AppImage` | Any other Linux distribution (x86_64, aarch64) |
 
 ### Windows
 
@@ -88,13 +92,46 @@ To install from the `.dmg` by hand instead:
    xattr -dr com.apple.quarantine /Applications/Jojo.app
    ```
 
+### Linux
+
+The quickest way to install or upgrade is this command in a terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/josephmcgarvey/Jojo/master/scripts/install-linux.sh | bash
+```
+
+The script (`scripts/install-linux.sh`) chooses the package format from the
+distribution's package manager and downloads that package from the latest
+release:
+
+1. With apt (Debian, Ubuntu, Linux Mint, Pop!_OS), it installs the `.deb`
+   with `sudo apt-get install`, which also installs WebKitGTK 4.1 and GTK 3
+   when they are missing.
+2. With dnf (Fedora, RHEL) or zypper (openSUSE), it installs the `.rpm` the
+   same way.
+3. Otherwise, it saves the AppImage as `~/.local/bin/jojo` and adds Jojo to
+   the applications menu (`~/.local/share/applications/jojo.desktop`),
+   without sudo. AppImages need FUSE 2 (`libfuse2` on Debian and Ubuntu,
+   `fuse-libs` on Fedora).
+
+Set `JOJO_FORMAT=appimage` before `bash` to install the AppImage on any
+distribution, or `JOJO_VERSION=0.2.22` to install a specific release. To
+install by hand, download the package for your distribution and processor
+and run `sudo apt install ./Jojo_<version>_amd64.deb`, `sudo dnf install
+./Jojo-<version>-1.x86_64.rpm`, or `chmod +x` the AppImage and run it.
+
+Saved SSH passwords are kept in the Secret Service (GNOME Keyring or
+KWallet), which most desktop environments run; without one, Jojo cannot
+save a password and shows the error. Notifications go to the
+desktop's notification server. The keyboard shortcuts are the Windows ones.
+
 ### First start and upgrades
 
 On first start, the app copies its daemon into place, starts it, and
 registers Jojo's hooks in Claude Code's `~/.claude/settings.json` (see
-[Claude Code hooks](#claude-code-hooks)). On macOS the daemon is copied to
-`~/.local/bin/jojod` and started through your login shell, so it finds
-programs installed with Homebrew, nvm or shell aliases.
+[Claude Code hooks](#claude-code-hooks)). On macOS and Linux the daemon is
+copied to `~/.local/bin/jojod` and started through your login shell, so it
+finds programs installed with Homebrew, nvm or shell aliases.
 
 Installing a new version over an older one keeps running sessions when the
 protocol between the window and the daemon is unchanged, which is true of
@@ -164,7 +201,7 @@ in `layout.json`.
 
 ### Keyboard shortcuts
 
-| Action | Windows | macOS |
+| Action | Windows and Linux | macOS |
 |---|---|---|
 | New Claude Code tab | Ctrl+Shift+T | ⌘T |
 | New shell tab | Ctrl+Shift+N | ⌘N |
@@ -203,7 +240,7 @@ dragged.
 
 1. In a session on this computer, the paths themselves are typed, separated
    by spaces and quoted when the shell needs it (double quotes on Windows,
-   single quotes on macOS), with a trailing space.
+   single quotes on macOS and Linux), with a trailing space.
 2. In a session on a remote location, a local path means nothing to the
    server, so each file is first streamed to the server over `ssh <host> cat
    >` (no scp or SFTP needed), into `~/.jojo/drops/<milliseconds>/`, and the
@@ -329,8 +366,8 @@ to another, use **Export configuration…** and **Import configuration…** (see
    connection, and checks that the key signs in. From then on the location
    uses the key and the password is not saved. When the server does not
    accept the key, or the box is unchecked, Jojo keeps signing in with the
-   password, which it saves in Windows Credential Manager or the macOS
-   Keychain (never in `machines.toml`) and gives to `ssh` through its own
+   password, which it saves in Windows Credential Manager, the macOS
+   Keychain or the Linux Secret Service (never in `machines.toml`) and gives to `ssh` through its own
    password helper (`SSH_ASKPASS`, OpenSSH 8.4 or later). A new server's host
    key is accepted and recorded in `known_hosts` on first connection.
 
@@ -427,8 +464,8 @@ Import first shows what the file would change, and writes nothing until
 1. A location whose SSH host and port match one already listed is not added
    again.
 2. A location that signs in with a saved password asks for the password in
-   the import dialog and saves it in Windows Credential Manager or the macOS
-   Keychain. A location whose password is left empty is not added.
+   the import dialog and saves it in Windows Credential Manager, the macOS
+   Keychain or the Linux Secret Service. A location whose password is left empty is not added.
 3. A location that signs in with the key Jojo set up uses
    `~/.ssh/jojo_ed25519` on the receiving computer. When that file is
    missing, the dialog says so: copy `jojo_ed25519` and `jojo_ed25519.pub`
@@ -461,12 +498,15 @@ To remove the hooks, run `jojod uninstall-hooks`.
 
 ## Files
 
-Jojo keeps its data in plain text files; it uses no database.
+Jojo keeps its data in plain text files; it uses no database. On Linux, the
+files in the macOS column's settings folder are in `~/.config/jojo/` (or
+`$XDG_CONFIG_HOME/jojo/`), and the daemon's files are in `~/.jojo/` as on
+macOS.
 
 | File | Location (Windows) | Location (macOS) | Contents |
 |---|---|---|---|
 | Settings | `%APPDATA%\Jojo\settings.json` | `~/Library/Application Support/Jojo/` | The values on the Settings screen, and whether the sidebar is hidden. |
-| Locations | `%APPDATA%\Jojo\machines.toml` | same folder | Remote locations, with the port, key file and sign-in method of those added with a username and password. Passwords are kept in Windows Credential Manager or the macOS Keychain. |
+| Locations | `%APPDATA%\Jojo\machines.toml` | same folder | Remote locations, with the port, key file and sign-in method of those added with a username and password. Passwords are kept in Windows Credential Manager, the macOS Keychain or the Linux Secret Service. |
 | Layout | `%APPDATA%\Jojo\layout.json` | same folder | Tabs, split layouts, the order of locations, projects and sessions, folded groups and flagged sessions. |
 | Snippets | `%APPDATA%\Jojo\snippets.json` | same folder | The snippets library, with each snippet's last placeholder values. |
 | Pasted images | `%APPDATA%\Jojo\pastes\` | same folder | Images pasted into panes, deleted after 7 days. |
@@ -525,7 +565,11 @@ Remote locations are reached by running `ssh <host> ~/.local/bin/jojod attach
 ### Prerequisites
 
 1. Rust, stable toolchain (`rust-toolchain.toml`). On Windows, with the MSVC
-   build tools; on macOS, with the Xcode command line tools.
+   build tools; on macOS, with the Xcode command line tools; on Linux, with
+   the system libraries Tauri needs (on Debian and Ubuntu:
+   `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
+   librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev pkg-config
+   build-essential file patchelf`).
 2. Node.js 22 and pnpm 10.
 3. On Windows, PowerShell 7 (`pwsh`), used by the staging scripts.
 4. For remote locations: cargo-zigbuild (`cargo install cargo-zigbuild
@@ -572,6 +616,16 @@ pnpm --dir app tauri build
 On macOS, `tauri build` runs `scripts/stage-daemon.sh release` itself
 (`app/src-tauri/tauri.macos.conf.json`). The `.dmg` is ad-hoc signed and not
 notarized.
+
+### Linux
+
+The commands are the macOS ones. `tauri build` runs
+`scripts/stage-daemon.sh release` itself (`app/src-tauri/tauri.linux.conf.json`)
+and builds a `.deb`, an `.rpm` and an AppImage under `target/release/bundle/`.
+Release packages are built by the Linux GitHub Actions workflow
+(`.github/workflows/linux.yml`, run by hand with `gh workflow run linux.yml`)
+on Ubuntu 22.04, so they link against glibc 2.35 and run on that release and
+later ones.
 
 ## Testing
 
