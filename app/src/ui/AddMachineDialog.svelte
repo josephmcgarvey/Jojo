@@ -10,7 +10,7 @@
   import type { SshHost } from "../lib/backend/SshHost";
   import { errorText } from "../lib/errors";
   import { app, machineAdded } from "../lib/state/app.svelte";
-  import { isMac } from "../lib/platform";
+  import { CREDENTIAL_STORE } from "../lib/platform";
   import { examplePatternName, matchesHostPattern } from "../lib/sshPattern";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -207,7 +207,7 @@
       </label>
       <label class="check">
         <input type="checkbox" bind:checked={setupKey} disabled={running || done} />
-        <span>Set up an SSH key so the password is not needed again (recommended). If the server does not accept the key, the password is saved in {isMac ? "the Keychain" : "Windows Credential Manager"}.</span>
+        <span>Set up an SSH key so the password is not needed again (recommended). If the server does not accept the key, the password is saved in {CREDENTIAL_STORE}.</span>
       </label>
     {/if}
     <label>

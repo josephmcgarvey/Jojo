@@ -8,7 +8,7 @@
   import type { Settings } from "../lib/backend/Settings";
   import { errorText } from "../lib/errors";
   import { TERMINAL_FONTS, UI_FONTS, fontLabel, terminalFontStack } from "../lib/fonts";
-  import { LOCAL_LABEL, OS_NAME, isMac } from "../lib/platform";
+  import { LOCAL_LABEL, OS_NAME, isLinux, isMac } from "../lib/platform";
   import { BASE_COLOR_PRESETS, effectiveAccent, parseHex } from "../lib/palette";
   import { app, confirmRestartLocalDaemon, focusedSessionId, rehydrateFocusedPane, runningSessions, saveSettings } from "../lib/state/app.svelte";
   import { shellChoices } from "../lib/state/shells";
@@ -27,7 +27,7 @@
     scrollbackLines: 10_000,
     copyOnSelect: true,
     toasts: true,
-    defaultShell: isMac ? "/bin/zsh" : "pwsh",
+    defaultShell: isMac ? "/bin/zsh" : isLinux ? "/bin/bash" : "pwsh",
     promptLabels: false,
     sound: true,
     restoreSessions: true,

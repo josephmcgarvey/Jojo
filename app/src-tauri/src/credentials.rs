@@ -1,7 +1,7 @@
 //! Passwords of remote locations that sign in with a password.
 //!
 //! Each password is kept in the system's credential store, Windows
-//! Credential Manager or the macOS Keychain, under the service "Jojo SSH"
+//! Credential Manager, the macOS Keychain or the Linux Secret Service, under the service "Jojo SSH"
 //! and the location's id (machines.toml). machines.toml records only that
 //! the location uses a password (`password = true`), never the password.
 

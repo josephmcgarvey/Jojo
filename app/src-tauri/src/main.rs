@@ -446,25 +446,20 @@ async fn open_url(url: String) -> Result<(), String> {
 /// one is due. On Windows it is a toast, shown on a blocking worker thread
 /// (a synchronous command would run on the main thread, which runs the
 /// window's event loop), and clicking it emits `toast-activated` with
-/// `session_id`. On macOS it is a Notification Center notification through
-/// tauri-plugin-notification, which reports no clicks, so clicking it only
-/// brings Jojo to the front.
+/// `session_id`. On macOS (Notification Center) and Linux (the desktop's
+/// notification server) it is a notification through
+/// tauri-plugin-notification, which reports no clicks.
 #[tauri::command]
 async fn notify(app: tauri::AppHandle, session_id: String, title: String, body: String) -> Result<(), String> {
     #[cfg(windows)]
     return tauri::async_runtime::spawn_blocking(move || jojo_app::toast::show(&app, session_id, &title, &body))
         .await
         .map_err(|e| format!("the toast thread failed: {e}"))?;
-    #[cfg(target_os = "macos")]
+    #[cfg(not(windows))]
     {
         use tauri_plugin_notification::NotificationExt;
         let _ = session_id;
         app.notification().builder().title(title).body(body).show().map_err(|e| format!("the notification could not be shown: {e}"))
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        let _ = (app, session_id, title, body);
-        Ok(())
     }
 }
 
@@ -530,7 +525,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init());
-    #[cfg(target_os = "macos")]
+    #[cfg(not(windows))]
     let builder = builder.plugin(tauri_plugin_notification::init());
     builder
         .manage(hub.clone())

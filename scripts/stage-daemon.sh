@@ -2,7 +2,7 @@
 # macOS and Linux counterpart of stage-daemon.ps1. Builds jojod and copies it
 # into app/src-tauri/resources/daemon, which Tauri bundles as the `daemon`
 # resource folder. Run before `tauri dev` or `tauri build` (tauri.macos.conf.json
-# runs it as the beforeBuildCommand).
+# and tauri.linux.conf.json run it as the beforeBuildCommand).
 #
 # The target triple comes from TAURI_ENV_TARGET_TRIPLE, which `tauri build
 # --target <triple>` sets for the beforeBuildCommand; without it, jojod is

@@ -3,10 +3,12 @@
 // (Cascadia Code and Cascadia Mono since Windows 11, Consolas and Segoe UI
 // since Vista); "macos" fonts come with macOS (Menlo since 10.6, Monaco, and
 // the system interface font, San Francisco, named by the CSS keyword
-// system-ui). Each list holds the bundled fonts and this platform's own.
+// system-ui). Each list holds the bundled fonts and this platform's own; on
+// Linux, where no font is installed on every distribution, it holds only the
+// bundled fonts.
 // Settings stores only the family name; the stacks below add fallbacks for
 // a family that is not installed.
-import { isMac } from "./platform";
+import { isLinux, isMac } from "./platform";
 
 export interface FontChoice {
   family: string;
@@ -34,7 +36,7 @@ const ALL_UI_FONTS: FontChoice[] = [
   { family: "system-ui", source: "macos", label: "San Francisco (system)" },
 ];
 
-const PLATFORM_SOURCE = isMac ? "macos" : "windows";
+const PLATFORM_SOURCE = isMac ? "macos" : isLinux ? null : "windows";
 export const TERMINAL_FONTS = ALL_TERMINAL_FONTS.filter((f) => f.source === "bundled" || f.source === PLATFORM_SOURCE);
 export const UI_FONTS = ALL_UI_FONTS.filter((f) => f.source === "bundled" || f.source === PLATFORM_SOURCE);
 
@@ -55,9 +57,9 @@ function quoted(family: string): string {
   return GENERIC_FAMILIES.has(name) ? name : `"${name}"`;
 }
 
-/** The xterm.js fontFamily for a terminal font: the family, then Windows and macOS monospace fallbacks. */
+/** The xterm.js fontFamily for a terminal font: the family, then Windows, macOS and Linux monospace fallbacks. */
 export function terminalFontStack(family: string): string {
-  return `${quoted(family)}, "Cascadia Mono", Consolas, Menlo, monospace`;
+  return `${quoted(family)}, "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace`;
 }
 
 /** The --jojo-font-ui value for an interface font. */

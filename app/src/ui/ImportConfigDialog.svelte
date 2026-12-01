@@ -5,7 +5,7 @@
   import type { ImportPreview } from "../lib/backend/ImportPreview";
   import type { LocationPlan } from "../lib/backend/LocationPlan";
   import { errorText } from "../lib/errors";
-  import { isMac } from "../lib/platform";
+  import { CREDENTIAL_STORE } from "../lib/platform";
   import { importConfig } from "../lib/state/configTransfer";
 
   let { path, preview, onclose }: { path: string; preview: ImportPreview; onclose: () => void } = $props();
@@ -26,7 +26,6 @@
     accentColor: "Base color",
     sidebarWidth: "Sidebar width",
   };
-  const CREDENTIAL_STORE = isMac ? "the Keychain" : "Windows Credential Manager";
 
   const fileName = $derived(path.split(/[\\/]/).pop() ?? path);
   const exported = $derived(new Date(preview.exported_at).toLocaleString());

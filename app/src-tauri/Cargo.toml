@@ -28,9 +28,11 @@ tokio.workspace = true
 ts-rs.workspace = true
 # machines.toml (spec 4); the same version Tauri already uses.
 toml = "1"
-# Passwords of remote locations, in Windows Credential Manager or the macOS
-# Keychain (credentials.rs).
-keyring = { version = "3", features = ["windows-native", "apple-native"] }
+# Passwords of remote locations, in Windows Credential Manager, the macOS
+# Keychain or, on Linux, the Secret Service (GNOME Keyring or KWallet over
+# D-Bus) (credentials.rs). Without a platform feature, keyring 3 falls back
+# to an in-memory mock store that forgets every password on exit.
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 
 [target.'cfg(windows)'.dependencies]
 # Windows toast notifications (spec 7.4 item 5).
@@ -48,8 +50,9 @@ windows-sys = { workspace = true, features = [
 # getpwuid (the user's login shell) and getuid.
 libc = "0.2"
 
-[target.'cfg(target_os = "macos")'.dependencies]
-# macOS notifications (spec 7.4 item 5).
+[target.'cfg(not(windows))'.dependencies]
+# macOS and Linux notifications (spec 7.4 item 5); on Linux it sends them to
+# the desktop's notification server over D-Bus.
 tauri-plugin-notification = "2"
 
 [dev-dependencies]

@@ -17,7 +17,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { errorText } from "../errors";
-import { isMac } from "../platform";
+import { isPosix } from "../platform";
 import { focusPane, machineOfSession } from "../state/app.svelte";
 import { showNotice } from "../state/notices.svelte";
 import { terminalControls } from "../terminal/registry";
@@ -43,7 +43,7 @@ export async function dropFiles(sessionId: string, paths: string[]): Promise<voi
   focusPane(sessionId);
   const machineId = machineOfSession(sessionId);
   let typed = paths;
-  let style: "windows" | "posix" = isMac ? "posix" : "windows";
+  let style: "windows" | "posix" = isPosix ? "posix" : "windows";
   if (machineId !== LOCAL_MACHINE) {
     const what = paths.length === 1 ? "1 file" : `${paths.length} files`;
     showNotice(sessionId, `Copying ${what} to the server…`, "info", UPLOAD_NOTICE_MS);
