@@ -51,8 +51,10 @@ fn sessions_do_not_inherit_claudecode() {
             }
         }
         let text = grid.visible_text();
-        assert!(!text.lines().any(|l| l.trim() == "[1]"), "CLAUDECODE leaked into the session:\n{text}");
-        if text.lines().any(|l| l.trim() == unset) {
+        // The output can follow a prompt on the same line ("$ [unset]"):
+        // dash prints its first prompt after the typed-ahead command echoes.
+        assert!(!text.lines().any(|l| l.trim().ends_with("[1]")), "CLAUDECODE leaked into the session:\n{text}");
+        if text.lines().any(|l| l.trim().ends_with(unset)) {
             break;
         }
         assert!(Instant::now() < deadline, "no echo output:\n{text}");
