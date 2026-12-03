@@ -462,8 +462,9 @@ impl Daemon {
         // when its process is killed, so this exit is often recorded before
         // `jojod shutdown` finishes; that is how Update jojod left remote
         // sessions unrestorable.
-        let exit_code = if self.stopping.load(Ordering::SeqCst) { None } else { exit_code };
-        tracing::info!(session = %id, exit_code = ?exit_code, "session exited");
+        let raw = exit_code;
+        let exit_code = recorded_exit_code(exit_code, self.stopping.load(Ordering::SeqCst));
+        tracing::info!(session = %id, exit_code = ?exit_code, raw_exit_code = ?raw, "session exited");
         let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(info) = store.session_mut(id) {
             info.state = AgentState::Exited;
@@ -634,6 +635,35 @@ impl Daemon {
     }
 }
 
+/// The exit code Windows gives the processes it terminates when the user
+/// signs out, restarts or shuts down: 0x40010004, `DBG_TERMINATE_PROCESS`.
+/// Neither a program exiting by itself nor Task Manager's End task produces
+/// it (End task exits with 1).
+#[cfg(windows)]
+const WINDOWS_SHUTDOWN_EXIT_CODE: i32 = 0x4001_0004;
+
+/// The exit code stored for a session whose program exited with
+/// `exit_code`. It is `None`, which the app's Restore sessions brings back,
+/// when the program was ended by something that also ended or is ending the
+/// daemon rather than by itself:
+///
+/// 1. `stopping`: the daemon's own shutdown (`kill_all`) ended it.
+/// 2. On Windows, the code is `WINDOWS_SHUTDOWN_EXIT_CODE`: Windows ended it
+///    while signing out, restarting or shutting down. Windows terminates the
+///    shells before jojod, and without this rule every session was stored
+///    with that code, so Restore sessions skipped them after a restart and
+///    their panes read "it ran in a previous jojod".
+pub(crate) fn recorded_exit_code(exit_code: Option<i32>, stopping: bool) -> Option<i32> {
+    if stopping {
+        return None;
+    }
+    #[cfg(windows)]
+    if exit_code == Some(WINDOWS_SHUTDOWN_EXIT_CODE) {
+        return None;
+    }
+    exit_code
+}
+
 /// True when `cols`/`rows` are within the session size the daemon accepts
 /// for `CreateSession` and `Resize` (C2). The bounds (`MIN_COLS..=MAX_COLS`,
 /// `MIN_ROWS..=MAX_ROWS`) are defined once in `jojo_grid` and reused here so
@@ -705,4 +735,36 @@ fn read_tail(path: &std::path::Path) -> Option<String> {
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes).ok()?;
     Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[cfg(test)]
+mod recorded_exit_code_tests {
+    use super::recorded_exit_code;
+
+    #[test]
+    fn a_program_that_exits_by_itself_keeps_its_code() {
+        assert_eq!(recorded_exit_code(Some(0), false), Some(0));
+        assert_eq!(recorded_exit_code(Some(1), false), Some(1));
+        assert_eq!(recorded_exit_code(None, false), None);
+    }
+
+    #[test]
+    fn an_exit_during_the_daemons_shutdown_has_no_code() {
+        assert_eq!(recorded_exit_code(Some(1), true), None);
+        assert_eq!(recorded_exit_code(Some(0), true), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_program_windows_ended_at_restart_has_no_code() {
+        // The code every session on a Windows PC was stored with after a
+        // restart on 2026-12-02 (1073807364 as a signed 32-bit value).
+        assert_eq!(recorded_exit_code(Some(1_073_807_364), false), None);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn the_windows_shutdown_code_is_an_ordinary_code_elsewhere() {
+        assert_eq!(recorded_exit_code(Some(0x4001_0004), false), Some(0x4001_0004));
+    }
 }

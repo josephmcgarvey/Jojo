@@ -54,10 +54,15 @@ it("says a failed spawn failed to start and points at the log", () => {
 });
 
 it("explains a session that ended with its jojod, and says any other ran in a previous jojod", () => {
-  const previous = "This session has no screen: it ran in a previous jojod. Close it and start a new one.";
   // Running when its jojod stopped: reloaded as exited with no exit code.
   expect(noScreenMessage(session({ exit_code: null, state_changed_at: 2000 }))).toContain("ended when jojod stopped");
-  // Ran, then exited with -1: state_changed_at is its exit time.
-  expect(noScreenMessage(session({ state_changed_at: 2000 }))).toBe(previous);
-  expect(noScreenMessage(session({ exit_code: 0, state_changed_at: 2000 }))).toBe(previous);
+  // Ran, then exited with -1 or 0: state_changed_at is its exit time.
+  expect(noScreenMessage(session({ state_changed_at: 2000 }))).toContain("exited with code -1 in a previous jojod");
+  const exited = noScreenMessage(session({ exit_code: 0, state_changed_at: 2000 }));
+  expect(exited).toContain("exited with code 0 in a previous jojod");
+  expect(exited).toContain("Resume or Restart");
+  // Not exited but not attachable either (listed while the daemon is replaced).
+  expect(noScreenMessage(session({ state: "idle", exit_code: null, state_changed_at: 2000 }))).toBe(
+    "This session has no screen: it ran in a previous jojod. Close it and start a new one.",
+  );
 });

@@ -11,7 +11,8 @@ use tokio::sync::broadcast::error::RecvError;
 /// giving up on a client that has stopped reading from its end of the pipe.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Runs the daemon until a `Shutdown` request, then kills every session.
+/// Runs the daemon until a `Shutdown` request or the operating system asks
+/// it to stop (`os_stop_requested`), then kills every session.
 pub async fn run(cfg: DaemonConfig) -> anyhow::Result<()> {
     let listener = Listener::bind(&cfg.endpoint)?;
     // The process id, so the app can end this daemon alone when it runs in
@@ -43,6 +44,10 @@ async fn run_with_listener(cfg: DaemonConfig, mut listener: impl Accept + 'stati
         })
     };
     let _stop_ticker = AbortOnDrop(ticker);
+    // Created once, before the loop: a handler installed anew on every pass
+    // would miss a signal that arrived between two passes.
+    let os_stop = os_stop_requested();
+    tokio::pin!(os_stop);
     loop {
         tokio::select! {
             accepted = listener.accept() => {
@@ -62,10 +67,59 @@ async fn run_with_listener(cfg: DaemonConfig, mut listener: impl Accept + 'stati
                 }
             }
             _ = daemon.shutdown.notified() => break,
+            _ = &mut os_stop => {
+                tracing::info!("the operating system asked jojod to stop");
+                break;
+            }
         }
     }
     daemon.kill_all();
     Ok(())
+}
+
+/// Completes when the operating system asks jojod to stop: SIGTERM on
+/// macOS and Linux, which is what a restart, a shutdown or a sign-out sends
+/// every process, and on Windows the console's sign-out and shutdown events.
+/// The accept loop then runs `kill_all`, which marks the daemon as stopping
+/// before the sessions end, so their exits are stored without an exit code
+/// and Restore sessions brings them back. Without this, the system ended the
+/// shells while jojod was still running, and jojod stored the code of each
+/// killed shell (1 on Unix) as if the program had exited by itself.
+///
+/// When a handler cannot be installed, this never completes; the daemon then
+/// behaves as before. On Windows the console events are delivered only to
+/// some processes, so `recorded_exit_code` also recognizes the exit code
+/// Windows gives the processes it terminates.
+async fn os_stop_requested() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        match signal(SignalKind::terminate()) {
+            Ok(mut term) => {
+                term.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    }
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_logoff, ctrl_shutdown};
+        match (ctrl_shutdown(), ctrl_logoff()) {
+            (Ok(mut shutdown), Ok(mut logoff)) => {
+                tokio::select! {
+                    _ = shutdown.recv() => {}
+                    _ = logoff.recv() => {}
+                }
+            }
+            (Ok(mut shutdown), Err(_)) => {
+                shutdown.recv().await;
+            }
+            (Err(_), Ok(mut logoff)) => {
+                logoff.recv().await;
+            }
+            (Err(_), Err(_)) => std::future::pending::<()>().await,
+        }
+    }
 }
 
 async fn serve_connection(daemon: Arc<Daemon>, mut reader: BoxRead, writer: BoxWrite) {

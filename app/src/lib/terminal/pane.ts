@@ -51,5 +51,8 @@ export function noScreenMessage(session: SessionInfo): string {
   if (session.state === "exited" && session.exit_code === null) {
     return `This session ended when jojod stopped (for example, when ${OS_NAME} restarted). Right-click it in the sidebar ▸ Resume or Restart, or turn on Settings ▸ Restore sessions.`;
   }
+  if (session.state === "exited") {
+    return `This session has no screen: its program exited with code ${session.exit_code} in a previous jojod. Right-click it in the sidebar ▸ Resume or Restart to start it again, or close it.`;
+  }
   return "This session has no screen: it ran in a previous jojod. Close it and start a new one.";
 }
