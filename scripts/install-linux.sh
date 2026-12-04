@@ -91,15 +91,43 @@ case "$FORMAT" in
     # Replacing the file by rename leaves a running copy untouched.
     install -m 755 "$FILE" "$BIN/jojo.new"
     mv -f "$BIN/jojo.new" "$BIN/jojo"
+    # The icons inside the AppImage exist only while it runs, so launchers
+    # and bars cannot find them. --appimage-extract unpacks files without
+    # FUSE; they are copied to the user's hicolor icon theme. Tauri names
+    # the 256-pixel folder 256x256@2, which is not a hicolor size, so it is
+    # installed as 256x256.
+    ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+    if (cd "$WORK" && "$BIN/jojo" --appimage-extract 'usr/share/icons/hicolor/*' >/dev/null 2>&1); then
+      for DIR in "$WORK"/squashfs-root/usr/share/icons/hicolor/*/; do
+        SIZE="$(basename "$DIR")"
+        SIZE="${SIZE%@2}"
+        if [ -f "$DIR/apps/jojo.png" ]; then
+          mkdir -p "$ICONS/$SIZE/apps"
+          install -m 644 "$DIR/apps/jojo.png" "$ICONS/$SIZE/apps/jojo.png"
+        fi
+      done
+      if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -q -t -f "$ICONS" >/dev/null 2>&1 || true
+      fi
+    else
+      echo "Could not extract the icons from the AppImage; Jojo has no icon in the applications menu." >&2
+    fi
+    # StartupWMClass matches the window's class (Wayland app_id), jojo, so
+    # bars and window switchers show the entry's icon for the window.
     cat > "$APPS/jojo.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Jojo
 Comment=Terminal for Claude Code sessions that survive closing the window
 Exec=$BIN/jojo
+Icon=jojo
+StartupWMClass=jojo
 Terminal=false
 Categories=Development;TerminalEmulator;
 DESKTOP
+    if command -v update-desktop-database >/dev/null 2>&1; then
+      update-desktop-database -q "$APPS" >/dev/null 2>&1 || true
+    fi
     echo "Saved the AppImage as $BIN/jojo and added Jojo to the applications menu."
     if ! ldconfig -p 2>/dev/null | grep -q libfuse.so.2; then
       echo "AppImages need FUSE 2 (libfuse2 on Debian and Ubuntu, fuse-libs on Fedora). Without it, run: $BIN/jojo --appimage-extract-and-run" >&2

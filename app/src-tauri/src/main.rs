@@ -474,6 +474,14 @@ fn set_maximize_button_rect(x: i32, y: i32, width: i32, height: i32) {
     let _ = (x, y, width, height);
 }
 
+/// True when the window runs under a tiling Wayland compositor or X11
+/// window manager (see `jojo_app::platform::tiling_window_manager`); the
+/// title bar then hides Minimize and Maximize.
+#[tauri::command]
+fn tiling_window_manager() -> bool {
+    jojo_app::platform::tiling_window_manager(|name| std::env::var(name).ok())
+}
+
 /// The macOS menu bar. Tauri's default menu binds ⌘W to Close Window, which
 /// would close Jojo instead of the focused pane, so the app builds its own:
 /// Jojo (About, Hide, Quit), Edit (the clipboard items text fields need) and
@@ -554,6 +562,7 @@ fn main() {
             import_config,
             open_url,
             set_maximize_button_rect,
+            tiling_window_manager,
             notify
         ])
         .setup(move |app| {

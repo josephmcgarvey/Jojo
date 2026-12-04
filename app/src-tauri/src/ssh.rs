@@ -113,6 +113,7 @@ pub fn ssh_program() -> PathBuf {
 /// `password_sign_in`).
 pub fn ssh_command(target: &SshTarget, options: &[&str], remote: &str) -> tokio::process::Command {
     let mut cmd = tokio::process::Command::new(ssh_program());
+    crate::platform::use_host_env(cmd.as_std_mut());
     // -T and RequestTTY=no: a PTY would rewrite the binary protocol's bytes
     // (a `RequestTTY force` in ~/.ssh/config would otherwise apply).
     // RemoteCommand=none: ssh refuses a command line when ~/.ssh/config sets

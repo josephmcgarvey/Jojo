@@ -273,6 +273,7 @@ pub async fn setup_key(with_password: &SshTarget, key: &Path, mut report: impl F
             std::fs::create_dir_all(dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
         }
         let mut keygen = tokio::process::Command::new(ssh_keygen_program());
+        crate::platform::use_host_env(keygen.as_std_mut());
         keygen.args(["-q", "-t", "ed25519", "-N", "", "-C", "jojo", "-f"]).arg(key);
         #[cfg(windows)]
         keygen.creation_flags(0x0800_0000);

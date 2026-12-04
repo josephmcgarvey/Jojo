@@ -125,7 +125,10 @@ impl Drop for ComApartment {
 #[cfg(unix)]
 fn shell_open(url: &str) -> Result<(), String> {
     let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let status = std::process::Command::new(program).arg(url).status().map_err(|e| format!("{program} could not start: {e}"))?;
+    let mut cmd = std::process::Command::new(program);
+    // The browser xdg-open starts must not load the AppImage's libraries.
+    crate::platform::use_host_env(&mut cmd);
+    let status = cmd.arg(url).status().map_err(|e| format!("{program} could not start: {e}"))?;
     if status.success() {
         Ok(())
     } else {

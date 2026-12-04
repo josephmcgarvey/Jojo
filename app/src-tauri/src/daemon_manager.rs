@@ -219,7 +219,11 @@ pub fn start_detached(paths: &DaemonPaths) -> io::Result<()> {
     let mut args: Vec<String> = paths.serve_args.iter().map(|a| shell_quote(a)).collect();
     args.push("--daemonize".into());
     let command = format!("exec {} {}", shell_quote(&exe.to_string_lossy()), args.join(" "));
-    let mut child = std::process::Command::new(&shell)
+    let mut cmd = std::process::Command::new(&shell);
+    // In the AppImage, jojod and every shell it starts would otherwise
+    // inherit the AppImage's library and Python paths (GitHub issue #1).
+    crate::platform::use_host_env(&mut cmd);
+    let mut child = cmd
         .args(["-l", "-i", "-c", &command])
         .env("SHELL", &shell)
         .current_dir(crate::platform::home_dir().unwrap_or_else(|| paths.bin_dir.clone()))
@@ -278,6 +282,7 @@ pub async fn connect_or_start(paths: &DaemonPaths) -> Result<Client, ConnectErro
 pub fn install_hooks(jojod: &Path) -> io::Result<()> {
     let mut cmd = std::process::Command::new(jojod);
     cmd.arg("install-hooks");
+    crate::platform::use_host_env(&mut cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
