@@ -45,6 +45,12 @@ export function applyControl(model: Model, msg: ControlMsg): Model {
       };
     }
     case "Error":
+      // Every app connected to a daemon receives SessionExited, and each
+      // one sends CloseSession for a session that closes on exit
+      // (closesOnExit). The first close removes it; jojod answers the
+      // others with "unknown session". The session is gone, which is what
+      // the close asked for, so that reply is not shown as an error.
+      if (msg.request === "CloseSession" && msg.message === "unknown session") return model;
       return { ...model, lastError: { request: msg.request, message: msg.message, session_id: msg.session_id } };
     default:
       return model;

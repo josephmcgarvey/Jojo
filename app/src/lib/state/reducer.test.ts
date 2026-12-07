@@ -54,6 +54,13 @@ describe("applyControl", () => {
     expect(m.projects).toEqual({});
   });
 
+  it("ignores closing a session another app already closed", () => {
+    const m = applyControl(emptyModel(), { type: "Error", request: "CloseSession", message: "unknown session", session_id: "S1" });
+    expect(m.lastError).toBeNull();
+    const other = applyControl(emptyModel(), { type: "Error", request: "RenameSession", message: "unknown session", session_id: "S1" });
+    expect(other.lastError).toEqual({ request: "RenameSession", message: "unknown session", session_id: "S1" });
+  });
+
   it("clears only connection errors on reconnect", () => {
     for (const request of ["Hello", "Events"]) {
       const m = applyControl(emptyModel(), { type: "Error", request, message: "reconnect", session_id: null });
