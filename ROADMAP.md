@@ -181,3 +181,55 @@ performance profiler first:
 3. Animate the rainbow's colors with `filter: hue-rotate()` on the few
    decorated layers instead of a changing custom property, which the
    compositor can apply without recalculating styles.
+
+## 10. Jojo on iPhone and iPad through a web version served by jojod
+
+**Status:** idea raised by the user on 2026-12-07; postponed.
+
+iOS apps cannot start processes or open pseudo-terminals, so an iOS Jojo can
+only be a client of jojod on other computers. Two routes were considered:
+
+1. A native Tauri 2 iOS app. It needs an in-process SSH library (such as
+   russh) in place of the `ssh` program (`ssh.rs:136`), Keychain storage
+   for keys, every local-only module switched off with
+   `#[cfg(not(target_os = "ios"))]`, a Mac with Xcode, an Apple Developer
+   membership and App Store review.
+2. A web version served by jojod (preferred, cheaper). jojod adds an HTTP
+   listener (for example axum) that serves the built interface (`app/dist`,
+   embedded in the binary) at `/` and carries protocol frames over a
+   WebSocket at `/ws`, one frame per binary message. A WebSocket adapter
+   yields the same `(AsyncRead, AsyncWrite)` pair as the pipe and socket,
+   through the `Accept` trait in `crates/jojod/src/transport.rs:147`, so the
+   browser is an ordinary protocol-3 client. The interface gets a `backend`
+   module with Tauri and web versions: a WebSocket version of
+   `app/src/lib/wire/bridge.ts`, HTTP endpoints on jojod for layout,
+   settings and snippets, and the desktop-only calls hidden. A web app
+   manifest lets it be added to the iPhone home screen, and Web Push (iOS
+   16.4 and later) could notify when a session is waiting.
+
+The web listener lets anyone who reaches it type into the user's shells,
+so it is off by default and must have:
+
+1. A listen address on the machine's Hyperlocal (WireGuard mesh) address,
+   for example `100.100.0.7:7681`, never `0.0.0.0`. The user's network is
+   Hyperlocal, not Tailscale.
+2. HTTPS, because Safari disables service workers and Web Push on plain
+   HTTP. The certificate could come from a Hyperlocal certificate
+   authority, from a public domain pointing at the mesh address with a
+   Let's Encrypt DNS-01 certificate, or from TLS at the Hyperlocal relay.
+3. Its own sign-in (a long token or a passkey), because shared servers such
+   as `dev-team-server-hyperlocal` have other people's devices on the same
+   mesh.
+4. A check that rejects WebSocket upgrades from other origins
+   (cross-site WebSocket hijacking).
+
+Open questions about Hyperlocal: whether it can enroll an iPhone, whether
+it issues certificates or DNS names, whether it has per-device or per-port
+access rules, and whether its relay could carry the WebSocket in place of
+an open port. A jojod listener shows only that machine's sessions; one page
+for every location would need the app's backend run headless on an
+always-on machine, which requires separating `bridge.rs` from Tauri.
+
+On iOS the page still needs a one-pane phone layout, a row of Esc, Ctrl,
+Tab and arrow keys above the keyboard, and reconnection after iOS suspends
+it.
