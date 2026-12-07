@@ -223,8 +223,10 @@ so it is off by default and must have:
 4. A check that rejects WebSocket upgrades from other origins
    (cross-site WebSocket hijacking).
 
-Open questions about Hyperlocal: whether it can enroll an iPhone, whether
-it issues certificates or DNS names, whether it has per-device or per-port
+The user's iPad is already registered on Hyperlocal (confirmed
+2026-12-07), so it can reach jojod's mesh address and is the first device
+to test with. Open questions about Hyperlocal: whether it issues
+certificates or DNS names, whether it has per-device or per-port
 access rules, and whether its relay could carry the WebSocket in place of
 an open port. A jojod listener shows only that machine's sessions; one page
 for every location would need the app's backend run headless on an
