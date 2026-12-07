@@ -20,7 +20,10 @@
   import PlusCircle from "./PlusCircle.svelte";
   import RenameField from "./RenameField.svelte";
 
-  /** Right-click on a machine header (spec 8.4): Reconnect, and Remove for remote machines. */
+  /**
+   * Right-click on a machine header (spec 8.4): Reconnect, Collapse all
+   * projects and Expand all projects, and Remove for remote machines.
+   */
   function onMachineMenu(event: MouseEvent, machine: Machine): void {
     event.preventDefault();
     const entries: MenuEntry[] = [
@@ -37,12 +40,45 @@
           run: () => void confirmRestartRemoteDaemon(machine.id),
         },
         { kind: "action", label: "Add project…", run: () => openDialog({ kind: "add-project", machineId: machine.id }) },
+      );
+    }
+    entries.push({ kind: "separator" }, ...foldAllEntries(machine));
+    if (machine.kind === "ssh") {
+      entries.push(
         { kind: "separator" },
         { kind: "action", label: "Remove remote location…", run: () => void removeMachine(machine.id, false) },
         { kind: "action", label: "Remove and uninstall from server…", run: () => void removeMachine(machine.id, true) },
       );
     }
     openMenu(event.clientX, event.clientY, entries);
+  }
+
+  /**
+   * Collapse all projects folds every project of `machine` and leaves the
+   * location itself as it is, so the project names stay listed when the
+   * location is unfolded. Expand all projects unfolds the location and
+   * every project, so all of its sessions are listed. Each entry is disabled,
+   * with the reason as its tooltip, when it would change nothing. Both are
+   * saved in layout.json's collapsed list, like the fold chevrons and
+   * Alt+click on a project's chevron.
+   */
+  function foldAllEntries(machine: Machine): MenuEntry[] {
+    const ids = projectsOf(machine.id).map((p) => p.id);
+    const none = ids.length === 0 ? `${machine.label} has no projects` : undefined;
+    return [
+      {
+        kind: "action",
+        label: "Collapse all projects",
+        disabledReason: none ?? (ids.every(isFolded) ? "Every project is already collapsed" : undefined),
+        run: () => setGroupsFolded(ids, true),
+      },
+      {
+        kind: "action",
+        label: "Expand all projects",
+        disabledReason: none ?? (!isFolded(machine.id) && !ids.some(isFolded) ? "Every project is already expanded" : undefined),
+        run: () => setGroupsFolded([machine.id, ...ids], false),
+      },
+    ];
   }
 
   /** A machine's projects in sidebar order (dragged order, then by name); empty until its first Projects reply. */
