@@ -70,6 +70,10 @@ pub fn upload_script(folder: &str, name: &str) -> String {
 /// a folder, cannot be read or is larger than MAX_FILE_BYTES; a failed
 /// upload stops at that file.
 pub async fn upload(target: &SshTarget, paths: &[String]) -> Result<Vec<String>, String> {
+    // upload_script is a POSIX shell command.
+    if target.windows {
+        return Err(format!("Copying files to {} is not supported yet, because it runs Windows.", target.host));
+    }
     let mut files = Vec::with_capacity(paths.len());
     for path in paths {
         let p = Path::new(path);

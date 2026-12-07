@@ -373,6 +373,7 @@ pub fn plan(file: &ConfigFile, current: &Current, passwords: &HashMap<String, St
             port: location.port,
             identity_file: if location.jojo_key { jojo_key.map(str::to_owned) } else { None },
             password: location.password,
+            os: None,
         });
     }
     let mut snippets = current.snippets.to_vec();
@@ -413,7 +414,7 @@ mod tests {
     use crate::layout::{LayoutNode, TabLayout};
 
     fn remote(id: &str, host: &str) -> Machine {
-        Machine { id: id.into(), label: format!("{host} label"), kind: MachineKind::Ssh, ssh_host: Some(host.into()), enabled: true, port: None, identity_file: None, password: false }
+        Machine { id: id.into(), label: format!("{host} label"), kind: MachineKind::Ssh, ssh_host: Some(host.into()), enabled: true, port: None, identity_file: None, password: false, os: None }
     }
 
     fn snippet(id: &str, scope: SnippetScope) -> Snippet {

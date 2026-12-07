@@ -22,6 +22,23 @@ use tokio::process::{Child, ChildStdout};
 /// remote shell expands `~`.
 pub const REMOTE_JOJOD: &str = "~/.local/bin/jojod";
 
+/// How a Windows remote runs its jojod: Jojo for Windows installs per user,
+/// so jojod.exe is in `%LOCALAPPDATA%\Jojo\bin`. Windows' OpenSSH Server
+/// hands the command line to `cmd /c`, or to PowerShell when the server's
+/// `DefaultShell` names it. Starting the command with `cmd /c` makes `cmd`
+/// expand `%LOCALAPPDATA%` under either shell (PowerShell passes the
+/// `%...%` text through unchanged), and the full path does not depend on
+/// the user's PATH. The quotes keep a profile folder with a space in it
+/// together when the server's shell is `cmd`.
+pub const WINDOWS_REMOTE_JOJOD: &str = "cmd /c \"%LOCALAPPDATA%\\Jojo\\bin\\jojod.exe\"";
+
+/// `jojod <args>` as `target`'s shell runs it: `~/.local/bin/jojod <args>`
+/// on Linux and macOS, `WINDOWS_REMOTE_JOJOD <args>` on Windows.
+pub fn jojod_command(target: &SshTarget, args: &str) -> String {
+    let jojod = if target.windows { WINDOWS_REMOTE_JOJOD } else { REMOTE_JOJOD };
+    format!("{jojod} {args}")
+}
+
 /// Runs `inner` (a command without single quotes) through a login shell, so
 /// it gets the PATH a login gives. A command run over SSH gets a minimal
 /// environment (on Debian and Ubuntu, ~/.profile is not read), so
@@ -58,12 +75,16 @@ pub struct SshTarget {
     /// Signs in with this password, supplied by jojod as ssh's password
     /// helper (see `jojod::askpass`), instead of with a key.
     pub password: Option<String>,
+    /// The remote machine runs Windows (`os = "windows"` in machines.toml),
+    /// so the commands sent to it are `cmd` commands, not POSIX shell
+    /// commands; see `jojod_command`.
+    pub windows: bool,
 }
 
 impl SshTarget {
     /// A target that is only a host: an alias, `user@host` or a host name.
     pub fn host(host: impl Into<String>) -> Self {
-        SshTarget { host: host.into(), port: None, identity_file: None, password: None }
+        SshTarget { host: host.into(), port: None, identity_file: None, password: None, windows: false }
     }
 }
 
@@ -75,6 +96,7 @@ impl std::fmt::Debug for SshTarget {
             .field("port", &self.port)
             .field("identity_file", &self.identity_file)
             .field("password", &self.password.as_ref().map(|_| "<hidden>"))
+            .field("windows", &self.windows)
             .finish()
     }
 }
@@ -196,7 +218,7 @@ pub async fn run(target: &SshTarget, remote: &str, input: &[u8]) -> io::Result<C
 /// `run` with its own time limit (the daemon upload scales it with size).
 pub async fn run_with_timeout(target: &SshTarget, remote: &str, input: &[u8], timeout: Duration) -> io::Result<CommandOutput> {
     let host = &target.host;
-    let mut child = ssh_command(target, &[], &with_exit_marker(remote)).spawn()?;
+    let mut child = ssh_command(target, &[], &remote_command(target, remote)).spawn()?;
     let mut stdin = child.stdin.take().expect("piped stdin");
     let input = input.to_vec();
     let writer = tokio::spawn(async move {
@@ -225,6 +247,20 @@ const EXIT_MARKER: &str = "JOJO_EXIT_STATUS=";
 /// `exec` inside `remote` from skipping the report.
 fn with_exit_marker(remote: &str) -> String {
     format!("({remote}); echo \"{EXIT_MARKER}$?\" >&2")
+}
+
+/// `remote` as `run` sends it: wrapped by `with_exit_marker` on Linux and
+/// macOS, unchanged on Windows. The marker is POSIX shell syntax that `cmd`
+/// cannot run, and Windows' OpenSSH Server passes the remote exit code back
+/// to ssh, which `run` then reports. A `cmd` version of the marker would not
+/// work: `cmd` expands `%ERRORLEVEL%` when it reads the line, before the
+/// command runs, so it would report the status from before the command.
+fn remote_command(target: &SshTarget, remote: &str) -> String {
+    if target.windows {
+        remote.to_owned()
+    } else {
+        with_exit_marker(remote)
+    }
 }
 
 /// Removes the exit-status line that `with_exit_marker` adds and returns the
@@ -283,7 +319,7 @@ enum AttachFailure {
 async fn attach(target: &SshTarget) -> Result<Client, AttachFailure> {
     let host = &target.host;
     let options = ["ServerAliveInterval=15", "ServerAliveCountMax=3"];
-    let mut child = ssh_command(target, &options, &format!("{REMOTE_JOJOD} attach --stdio"))
+    let mut child = ssh_command(target, &options, &jojod_command(target, "attach --stdio"))
         .spawn()
         .map_err(|e| AttachFailure::Connect(ConnectError::Io(io::Error::new(e.kind(), format!("could not run ssh: {e}")))))?;
     let stdin = child.stdin.take().expect("piped stdin");
@@ -337,13 +373,44 @@ fn classify(host: &str, stderr: &str, handshake: io::Error) -> AttachFailure {
             format!("jojod is not installed on {host}; remove the remote location and add it again"),
         )));
     }
+    if windows_jojod_missing(&lower) {
+        return AttachFailure::Connect(ConnectError::Io(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("Jojo is not installed on {host}; install Jojo for Windows there, open it once, then Reconnect"),
+        )));
+    }
     // jojod reports a missing or refusing socket as "Error: ... (os error 2)"
     // or "(os error 111)"; ssh's own connection errors start with "ssh:".
+    // On Windows a missing named pipe is "The system cannot find the file
+    // specified. (os error 2)", so the same test covers it.
     if !stderr.contains("ssh:") && (stderr.contains("(os error 2)") || stderr.contains("(os error 111)")) {
         return AttachFailure::NoDaemon;
     }
     let detail = if stderr.is_empty() { handshake.to_string() } else { stderr.to_owned() };
     AttachFailure::Connect(ConnectError::Io(io::Error::other(format!("ssh {host}: {detail}"))))
+}
+
+/// Whether `cmd` reported that jojod.exe or its folder does not exist on a
+/// Windows remote (`lower` is stderr in lower case): "'C:\...\jojod.exe' is
+/// not recognized as an internal or external command" for a missing file,
+/// "The system cannot find the path specified." for a missing folder. Both
+/// are `cmd`'s messages under PowerShell too, because the command runs
+/// through `cmd /c`.
+fn windows_jojod_missing(lower: &str) -> bool {
+    (lower.contains("jojod") && lower.contains("is not recognized as an internal or external command"))
+        || lower.contains("the system cannot find the path specified")
+}
+
+/// The error for a Windows remote with no running daemon. jojod cannot be
+/// started there over SSH: `serve --daemonize` is refused on Windows, and a
+/// process started from an SSH session ends when the session closes. The
+/// error is an `Io` error, so the connection loop keeps retrying and the
+/// machine connects once Jojo is opened on it.
+fn windows_daemon_not_running(host: &str) -> ConnectError {
+    ConnectError::Io(io::Error::new(
+        io::ErrorKind::NotConnected,
+        format!("Jojo isn't running on {host}. Open Jojo there once to start it; this location reconnects by itself."),
+    ))
 }
 
 /// The connect step of a remote machine's connection loop: attaches, and
@@ -354,6 +421,7 @@ pub async fn connect(target: &SshTarget) -> Result<Client, ConnectError> {
     match attach(target).await {
         Ok(client) => return Ok(client),
         Err(AttachFailure::Connect(e)) => return Err(e),
+        Err(AttachFailure::NoDaemon) if target.windows => return Err(windows_daemon_not_running(host)),
         Err(AttachFailure::NoDaemon) => {}
     }
     let started = run(target, &start_daemon_command(), b"").await.map_err(ConnectError::Io)?;
@@ -426,7 +494,7 @@ pub async fn daemon_does_not_persist(target: &SshTarget) -> String {
 /// 111" (nothing listening). Some(false) only for those two errors; None
 /// when the check itself failed (an ssh error, a timeout).
 pub async fn daemon_reachable(target: &SshTarget) -> Option<bool> {
-    let out = run(target, &format!("{REMOTE_JOJOD} attach --stdio"), b"").await.ok()?;
+    let out = run(target, &jojod_command(target, "attach --stdio"), b"").await.ok()?;
     if out.code == Some(0) {
         return Some(true);
     }
@@ -502,10 +570,47 @@ mod tests {
     }
 
     #[test]
+    fn unix_targets_keep_the_posix_commands() {
+        let unix = SshTarget::host("build-box");
+        assert_eq!(jojod_command(&unix, "attach --stdio"), "~/.local/bin/jojod attach --stdio");
+        assert_eq!(remote_command(&unix, "jojod --version"), "(jojod --version); echo \"JOJO_EXIT_STATUS=$?\" >&2");
+    }
+
+    #[test]
+    fn windows_targets_run_jojod_through_cmd_without_the_exit_marker() {
+        let windows = SshTarget { windows: true, ..SshTarget::host("laptop") };
+        let attach = jojod_command(&windows, "attach --stdio");
+        assert_eq!(attach, r#"cmd /c "%LOCALAPPDATA%\Jojo\bin\jojod.exe" attach --stdio"#);
+        assert_eq!(remote_command(&windows, &attach), attach);
+    }
+
+    #[test]
+    fn sorts_windows_attach_failures_by_their_messages() {
+        let eof = || io::Error::new(io::ErrorKind::UnexpectedEof, "eof");
+        let missing_file = "'C:\\Users\\mcgst\\AppData\\Local\\Jojo\\bin\\jojod.exe' is not recognized as an internal or external command,\r\noperable program or batch file.";
+        assert_eq!(kind(classify("h", missing_file, eof())), "not installed");
+        assert_eq!(kind(classify("h", "The system cannot find the path specified.", eof())), "not installed");
+        // jojod.exe ran, but no daemon owns its named pipe.
+        assert_eq!(kind(classify("h", "Error: The system cannot find the file specified. (os error 2)", eof())), "no daemon");
+        // Windows' OpenSSH Server has no post-quantum key exchange, so ssh
+        // warns on every connection; the warning does not change the outcome.
+        let warning = "** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n** This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded. See https://openssh.com/pq.html\r\n";
+        assert_eq!(kind(classify("h", &format!("{warning}Error: The system cannot find the file specified. (os error 2)"), eof())), "no daemon");
+        assert_eq!(kind(classify("h", &format!("{warning}{missing_file}"), eof())), "not installed");
+        assert_eq!(kind(classify("h", &format!("{warning}joe@laptop: Permission denied (publickey)."), eof())), "auth");
+    }
+
+    #[test]
+    fn a_windows_target_without_a_daemon_says_to_open_jojo_there() {
+        let message = windows_daemon_not_running("laptop").to_string();
+        assert_eq!(message, "Jojo isn't running on laptop. Open Jojo there once to start it; this location reconnects by itself.");
+    }
+
+    #[test]
     fn sign_in_arguments_follow_the_target() {
         let alias = SshTarget::host("build-box");
         assert_eq!(sign_in_args(&alias), ["-o", "BatchMode=yes"]);
-        let key = SshTarget { host: "deploy@192.0.2.5".into(), port: Some(2222), identity_file: Some(PathBuf::from("/k/jojo_ed25519")), password: None };
+        let key = SshTarget { host: "deploy@192.0.2.5".into(), port: Some(2222), identity_file: Some(PathBuf::from("/k/jojo_ed25519")), password: None, windows: false };
         let args = sign_in_args(&key).join(" ");
         assert!(args.contains("-p 2222") && args.contains("IdentitiesOnly=yes") && args.contains("BatchMode=yes"), "{args}");
         let password = SshTarget { password: Some("s3cret".into()), identity_file: None, ..key };

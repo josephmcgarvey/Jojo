@@ -19,6 +19,19 @@ pub enum MachineKind {
     Ssh,
 }
 
+/// The operating system of a remote machine, which decides the commands
+/// the app sends it over SSH (see `ssh::SshTarget::windows`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RemoteOs {
+    /// Linux or macOS: a POSIX shell runs the commands. The default.
+    Unix,
+    /// Windows: OpenSSH Server runs the commands with `cmd` (or PowerShell
+    /// when its DefaultShell is set), and Jojo is installed per user in
+    /// `%LOCALAPPDATA%\Jojo`.
+    Windows,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct Machine {
     /// `local` for This PC; a ULID for each remote machine.
@@ -43,6 +56,13 @@ pub struct Machine {
     /// store (see `credentials`), because the server did not accept a key.
     #[serde(default)]
     pub password: bool,
+    /// The remote machine's operating system. Absent means Unix (Linux or
+    /// macOS), so files written before this field existed load unchanged;
+    /// `os = "windows"` is set by hand in machines.toml for a Windows
+    /// computer, which the add-location flow cannot set up yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub os: Option<RemoteOs>,
 }
 
 impl Machine {
@@ -56,6 +76,7 @@ impl Machine {
             port: self.port,
             identity_file: self.identity_file.as_ref().map(std::path::PathBuf::from),
             password: if self.password { Some(crate::credentials::load(&self.id).unwrap_or_default()) } else { None },
+            windows: self.os == Some(RemoteOs::Windows),
         })
     }
 }
@@ -81,6 +102,7 @@ pub fn this_pc() -> Machine {
         port: None,
         identity_file: None,
         password: false,
+        os: None,
     }
 }
 
@@ -90,7 +112,7 @@ pub fn default_path() -> PathBuf {
 
 /// This PC first, then the file's remote machines in file order.
 fn normalized(machines: Vec<Machine>) -> Vec<Machine> {
-    let local = machines.iter().find(|m| m.id == LOCAL_MACHINE).cloned().map(|m| Machine { kind: MachineKind::Local, ssh_host: None, enabled: true, port: None, identity_file: None, password: false, ..m });
+    let local = machines.iter().find(|m| m.id == LOCAL_MACHINE).cloned().map(|m| Machine { kind: MachineKind::Local, ssh_host: None, enabled: true, port: None, identity_file: None, password: false, os: None, ..m });
     let mut out = vec![local.unwrap_or_else(this_pc)];
     // A usable remote entry has a host that ssh cannot read as an option and
     // an id that is unique, short enough for the bridge envelope and free of
@@ -142,7 +164,7 @@ mod tests {
     use super::*;
 
     fn remote(id: &str, host: &str) -> Machine {
-        Machine { id: id.into(), label: host.into(), kind: MachineKind::Ssh, ssh_host: Some(host.into()), enabled: true, port: None, identity_file: None, password: false }
+        Machine { id: id.into(), label: host.into(), kind: MachineKind::Ssh, ssh_host: Some(host.into()), enabled: true, port: None, identity_file: None, password: false, os: None }
     }
 
     #[test]
@@ -161,6 +183,26 @@ mod tests {
         assert!(!dir.path().join("machines.toml.tmp").exists());
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("[[machines]]") && text.contains("ssh_host = \"onprem-server\""), "{text}");
+    }
+
+    #[test]
+    fn os_is_absent_for_unix_and_kept_for_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("machines.toml");
+        std::fs::write(
+            &path,
+            "[[machines]]\nid = \"01U\"\nlabel = \"server\"\nkind = \"ssh\"\nssh_host = \"onprem-server\"\n\n[[machines]]\nid = \"01W\"\nlabel = \"Surface Book (Windows)\"\nkind = \"ssh\"\nssh_host = \"laptop\"\nos = \"windows\"\n",
+        )
+        .unwrap();
+        let loaded = load(&path);
+        assert_eq!(loaded[1].os, None, "a file without os loads as before");
+        assert!(!loaded[1].ssh_target().unwrap().windows);
+        assert_eq!(loaded[2].os, Some(RemoteOs::Windows));
+        assert!(loaded[2].ssh_target().unwrap().windows);
+        save(&path, &loaded).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("os = ").count(), 1, "only the Windows entry is written with os: {text}");
+        assert_eq!(load(&path), loaded);
     }
 
     #[test]

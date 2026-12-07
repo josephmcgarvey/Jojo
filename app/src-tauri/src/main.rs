@@ -122,6 +122,7 @@ async fn add_machine(
                 port: sign_in.port.filter(|&p| p != 22),
                 identity_file: None,
                 password: Some(sign_in.password),
+                windows: false,
             };
             if sign_in.setup_key {
                 let key = jojo_app::install::default_jojo_key().ok_or("cannot find your home folder for ~/.ssh")?;
@@ -175,6 +176,7 @@ async fn add_machine(
         port: target.port,
         identity_file: target.identity_file.as_ref().map(|p| p.display().to_string()),
         password: save_password,
+        os: None,
     };
     list.push(machine.clone());
     machines::save(&path, &list).map_err(|e| format!("could not save machines.toml: {e}"))?;
@@ -196,6 +198,14 @@ async fn remove_machine(hub: State<'_, Arc<Hub>>, id: String, uninstall: bool) -
     // The uninstall runs first: when it fails (for example, the server is
     // unreachable), the machine stays listed with its connection loop.
     if uninstall {
+        if let Some(target) = machine.ssh_target().filter(|t| t.windows) {
+            // The uninstall script is a POSIX shell command; refused before
+            // anything changes, so the machine stays listed.
+            return Err(format!(
+                "Uninstalling from {} is not supported yet, because it runs Windows. Remove the location without uninstalling, then uninstall Jojo on that computer in Windows Settings.",
+                target.host
+            ));
+        }
         if let Some(target) = machine.ssh_target() {
             let script = format!(
                 "{0} shutdown; {0} uninstall-hooks; rm -f ~/.local/bin/jojod && rm -rf ~/.jojo",

@@ -122,6 +122,11 @@ pub const RESTART_NEEDED: &str = "RESTART_NEEDED: ";
 /// after each step. Returns an error message when a step fails; warnings
 /// (lingering off, Claude Code missing) do not stop the install.
 ///
+/// Why Jojo cannot install or upgrade jojod on a Windows remote (a machine
+/// with `os = "windows"` in machines.toml).
+pub const WINDOWS_INSTALL_UNSUPPORTED: &str =
+    "Jojo cannot install or upgrade itself on a Windows computer over SSH yet. Install or upgrade Jojo for Windows on that computer and open it once.";
+
 /// When another version is installed: with the same protocol, the new
 /// binary replaces the old file and the running daemon keeps running (and
 /// its sessions with it); the new binary runs from the next start. With
@@ -130,6 +135,11 @@ pub const RESTART_NEEDED: &str = "RESTART_NEEDED: ";
 /// otherwise the install stops with `RESTART_NEEDED`.
 pub async fn install(target: &SshTarget, daemon_dir: &Path, allow_restart: bool, mut report: impl FnMut(InstallStep)) -> Result<(), String> {
     let host = target.host.as_str();
+    // Every step below is a POSIX shell command (uname, mkdir and cat,
+    // loginctl, command -v), and a Linux jojod would be uploaded.
+    if target.windows {
+        return Err(fail(&mut report, "connect", WINDOWS_INSTALL_UNSUPPORTED.to_owned()));
+    }
     // Step 2: connectivity, with BatchMode (no prompts).
     report(step("connect", "running", format!("ssh {host} uname -sm")));
     let uname = run(target, "uname -sm", b"").await.map_err(|e| fail(&mut report, "connect", e.to_string()))?;
@@ -288,7 +298,7 @@ pub async fn setup_key(with_password: &SshTarget, key: &Path, mut report: impl F
     if added.code != Some(0) {
         return Err(format!("the key could not be added to ~/.ssh/authorized_keys: {}", added.stderr.trim()));
     }
-    let with_key = SshTarget { host: with_password.host.clone(), port: with_password.port, identity_file: Some(key.to_path_buf()), password: None };
+    let with_key = SshTarget { host: with_password.host.clone(), port: with_password.port, identity_file: Some(key.to_path_buf()), password: None, windows: false };
     let check = run(&with_key, "true", b"").await.map_err(|e| e.to_string())?;
     if check.code != Some(0) {
         return Err(format!("the server did not accept the key: {}", check.stderr.trim()));
