@@ -17,7 +17,7 @@ import prism from "../themes/prism.json";
 import starfield from "../themes/starfield.json";
 import sunsetStrip from "../themes/sunset-strip.json";
 import { uiFontStack } from "./fonts";
-import { recolorTheme } from "./palette";
+import { parseHex, recolorTheme } from "./palette";
 
 export interface Theme {
   name: string;
@@ -34,9 +34,16 @@ export interface Theme {
    * fixed ones are part of its bg-glow) and sends a shooting star drawn
    * with its `shooting-star` token across the window every 23 s. "lava"
    * drifts the theme's `lava-a` and `lava-b` tokens (two layers of soft
-   * blobs) slowly up and down in opposite directions behind the window.
+   * blobs) up and down in opposite directions behind the window.
    */
   effects?: string[];
+  /**
+   * The opacity, from 0 to 1, of the terminal background, for a theme whose
+   * effect is meant to show through the terminals (Starfield, Lava Lamp).
+   * Absent means 1: the terminal is opaque. `terminal.background` stays a
+   * hex color, so the contrast tests measure text against it.
+   */
+  terminalOpacity?: number;
 }
 
 /** The themes in Settings ▸ Theme, by the id stored in settings.json. */
@@ -62,6 +69,23 @@ export const DEFAULT_THEME_ID = "neon-glass";
 /** The theme for an id; an unknown id (a removed theme, a hand edit) gives Neon Glass. */
 export function themeById(id: string | null | undefined): Theme {
   return THEMES[id ?? DEFAULT_THEME_ID] ?? THEMES[DEFAULT_THEME_ID];
+}
+
+/**
+ * The xterm.js palette for a theme: `terminal` with its background drawn at
+ * the theme's terminalOpacity. TerminalPane turns on xterm.js's
+ * allowTransparency for a palette whose background is not opaque.
+ */
+export function terminalThemeOf(theme: Theme): ITheme {
+  const opacity = theme.terminalOpacity;
+  const rgb = theme.terminal.background ? parseHex(theme.terminal.background) : null;
+  if (opacity === undefined || opacity >= 1 || !rgb) return theme.terminal;
+  return { ...theme.terminal, background: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${opacity})` };
+}
+
+/** True when a palette's background lets what is behind the terminal show through. */
+export function isTranslucent(terminal: ITheme): boolean {
+  return terminal.background?.startsWith("rgba(") ?? false;
 }
 
 /** The appearance settings a theme is built from. */

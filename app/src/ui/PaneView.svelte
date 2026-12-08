@@ -89,7 +89,8 @@
 </div>
 
 <style>
-  /* Design pass 1.3: frosted cards; the terminal inside stays opaque. */
+  /* Design pass 1.3: frosted cards; the terminal inside is opaque unless the
+     theme sets terminalOpacity (Starfield, Lava Lamp). */
   .pane {
     display: flex;
     flex-direction: column;

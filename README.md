@@ -428,8 +428,8 @@ Jojo has fourteen themes:
 | Prism | Dark | Neon Glass with an animated rainbow: working sessions, the focused pane, the selected tab and session, the logo, dialog glows and the background glow cycle through the color wheel every 12 seconds. An aurora of soft, streaked glows drifts slowly behind the window. Both animations pause while the Jojo window is not the active window. |
 | Sunset Strip | Dark | Deep purple night with a magenta-to-orange sunset glow, a hot-pink accent and a soft pink neon glow on the interface text. |
 | Deep Sea | Dark | Near-black blue water lit from above, heavily blurred glass, a bioluminescent teal accent with a faint glow on the interface text, and jellyfish-pink "needs you". |
-| Starfield | Dark | A night sky of fixed faint stars and a layer of brighter stars that slowly dims and brightens, with a shooting star crossing behind the sidebar every 23 seconds. Ice-blue accent. |
-| Lava Lamp | Dark | Warm dark glass with large soft orange, red and magenta blobs that rise and sink slowly behind the window, passing through each other. |
+| Starfield | Dark | A night sky of fixed faint stars and a layer of brighter stars that slowly dims and brightens, with a shooting star crossing the window every 23 seconds. The sidebar, panes and terminals are translucent, so the stars show behind all of them. Ice-blue accent. |
+| Lava Lamp | Dark | Warm dark glass with large soft orange, red and magenta blobs that rise and sink behind the window over 22 and 28 seconds, passing through each other. The panes and terminals are translucent, so the blobs show behind the terminal text. |
 | Daylight | Light | The Neon Glass layout in light colors. |
 | Candy Shop | Light | Cream background, mint sidebar and lavender panels, round corners and a raspberry accent. |
 | Graphite | Dark | Flat and matte, gray throughout, color only for session states. |

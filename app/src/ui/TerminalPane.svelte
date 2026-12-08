@@ -22,6 +22,7 @@
   import { registerTerminal } from "../lib/terminal/registry";
   import { router } from "../lib/terminal/router";
   import { clampSize } from "../lib/terminal/size";
+  import { isTranslucent } from "../lib/theme";
   import { sendControl, sendInput } from "../lib/wire/bridge";
 
   let {
@@ -38,7 +39,9 @@
   // with the new palette without a resize.
   $effect(() => {
     const next = terminalTheme;
-    if (term) term.options.theme = next;
+    if (!term) return;
+    term.options.allowTransparency = isTranslucent(next);
+    term.options.theme = next;
   });
 
   onMount(() => {
@@ -53,6 +56,10 @@
       lineHeight: settings?.terminalLineHeight ?? 1.25,
       scrollback: Math.max(settings?.scrollbackLines ?? 10_000, 10_000),
       theme: terminalTheme,
+      // A theme with a translucent terminal (Starfield, Lava Lamp) shows its
+      // effect behind the text. xterm.js draws text without subpixel
+      // antialiasing while this is on, so it is on only for those themes.
+      allowTransparency: isTranslucent(terminalTheme),
       cursorBlink: true,
       // OSC 8 hyperlinks. xterm.js's default handler calls confirm() and then
       // window.open(), which the main window denies, so nothing opened.

@@ -9,7 +9,7 @@
   import { terminalControls } from "./lib/terminal/registry";
   import { LOCAL_LABEL } from "./lib/platform";
   import { clampSidebarWidth, DEFAULT_SIDEBAR_WIDTH, dragHidesSidebar, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, SIDEBAR_KEY_STEP } from "./lib/layout/sidebar";
-  import { applyTheme, resolveTheme } from "./lib/theme";
+  import { applyTheme, resolveTheme, terminalThemeOf } from "./lib/theme";
   import Banner from "./ui/Banner.svelte";
   import ConfirmDialog from "./ui/ConfirmDialog.svelte";
   import ContextMenu from "./ui/ContextMenu.svelte";
@@ -153,7 +153,7 @@
     <Banner />
     <div class="panes">
       {#if tab}
-        <PaneGrid terminalTheme={theme.terminal} />
+        <PaneGrid terminalTheme={terminalThemeOf(theme)} />
       {:else if app.selectedProjectId}
         <p class="empty">No session open. Use + next to the project to open a terminal.</p>
       {:else}
@@ -223,8 +223,10 @@
   }
   /* The starfield effect (app.css): the theme's faint stars are fixed in its
      bg-glow; ::before holds the brighter `stars` layer, whose opacity
-     changes once a second (steps(8) over 8 s), so the sidebar's blur is
-     redrawn at most once a second. ::after is one shooting star, a 160 px
+     changes once a second (steps(8) over 8 s), so the glass in front of
+     it is redrawn at most once a second. The theme's sidebar, bar, panes
+     and terminals (terminalOpacity) are translucent and barely blurred, so
+     the stars show through all of them. ::after is one shooting star, a 160 px
      streak of the `shooting-star` token that is invisible except for
      0.9 s of every 23 s, when it crosses behind the sidebar from the upper
      middle of the window towards the lower left. */
@@ -253,8 +255,9 @@
   }
   /* The lava effect (app.css): two layers of soft blobs (`lava-a` on
      ::before, `lava-b` on ::after) that rise and sink in opposite
-     directions over 90 s and 70 s, so the blobs pass through each other.
-     Like the aurora they move in one step per second. */
+     directions over 28 s and 22 s, so the blobs pass through each other.
+     They move in 4 steps per second, so the glass behind the sidebar and
+     panes is redrawn 4 times a second instead of every frame. */
   :global(html[data-effects~="lava"]) .window::before,
   :global(html[data-effects~="lava"]) .window::after {
     content: "";
@@ -265,11 +268,11 @@
   }
   :global(html[data-effects~="lava"]) .window::before {
     background: var(--jojo-lava-a);
-    animation: jojo-lava-rise 90s steps(90) infinite alternate;
+    animation: jojo-lava-rise 28s steps(112) infinite alternate;
   }
   :global(html[data-effects~="lava"]) .window::after {
     background: var(--jojo-lava-b);
-    animation: jojo-lava-sink 70s steps(70) infinite alternate;
+    animation: jojo-lava-sink 22s steps(88) infinite alternate;
   }
   :global(html[data-window-inactive]) .window::before,
   :global(html[data-window-inactive]) .window::after {

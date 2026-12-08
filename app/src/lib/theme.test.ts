@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import neonGlass from "../themes/neon-glass.json";
 import { BASE_COLOR_PRESETS, contrast, effectiveAccent, parseHex, recolorTheme } from "./palette";
-import { THEMES, applyTheme, resolveTheme, themeById, type Theme } from "./theme";
+import { THEMES, applyTheme, isTranslucent, resolveTheme, terminalThemeOf, themeById, type Theme } from "./theme";
 
 const REQUIRED_TOKENS = ["bg", "bg-glow", "side", "bar", "pane", "line", "sel", "fg", "fg2", "muted", "accent", "working", "needs-you", "done", "error", "idle", "font-ui", "font-mono", "brand-gradient", "radius", "radius-sm", "danger", "scrim", "menu", "shadow", "glass-side", "glass-pane", "focus-ring", "modal-glow","focus-border", "tab-glow", "sel-gradient", "pill", "radius-lg", "side-blur", "pane-blur", "side-margin", "side-radius", "bw", "dot-radius", "text-glow", "panel-shadow"];
 
@@ -93,6 +93,25 @@ describe("theme", () => {
       if (rgb) expect(contrast(rgb, bg), name).toBeGreaterThanOrEqual(3);
     }
     expect(new Set(states.map(([, value]) => value.toLowerCase())).size).toBe(states.length);
+  });
+
+  it("draws a translucent terminal background only for a theme with terminalOpacity", () => {
+    const stars = terminalThemeOf(THEMES.starfield);
+    expect(stars.background).toBe("rgba(4, 6, 15, 0.4)");
+    expect(isTranslucent(stars)).toBe(true);
+    expect(stars.foreground).toBe(THEMES.starfield.terminal.foreground);
+    // The base color recolors the hex background first; the opacity is applied after.
+    expect(isTranslucent(terminalThemeOf(resolveTheme({ theme: "lava-lamp", accentColor: "#5aa2ff" })))).toBe(true);
+    expect(terminalThemeOf(THEMES["neon-glass"])).toBe(THEMES["neon-glass"].terminal);
+    expect(isTranslucent(THEMES["neon-glass"].terminal)).toBe(false);
+  });
+
+  it.each(Object.entries(THEMES))("%s keeps a hex terminal background and a terminalOpacity between 0 and 1", (_id, theme) => {
+    expect(parseHex(theme.terminal.background!)).not.toBeNull();
+    if (theme.terminalOpacity !== undefined) {
+      expect(theme.terminalOpacity).toBeGreaterThan(0);
+      expect(theme.terminalOpacity).toBeLessThanOrEqual(1);
+    }
   });
 
   it("falls back to Neon Glass for an unknown theme id", () => {

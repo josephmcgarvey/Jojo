@@ -113,28 +113,29 @@ html[data-effects~="rainbow"][data-window-inactive] {
   }
 }
 /* The lava effect (Lava Lamp, App.svelte .window::before and ::after): one
-   blob layer rises while the other sinks, each stretching a little as it
-   moves. */
+   blob layer rises while the other sinks, each stretching as it moves.
+   Each layer is 130% of the window (inset -15%), so a 25% move carries a
+   blob across a quarter of the window and back. */
 @keyframes jojo-lava-rise {
   0% {
-    transform: translate3d(0, 10%, 0) scale(1, 0.95);
+    transform: translate3d(-4%, 22%, 0) scale(1, 0.9);
   }
   50% {
-    transform: translate3d(3%, -4%, 0) scale(1.08, 1.12);
+    transform: translate3d(6%, -2%, 0) scale(1.12, 1.18);
   }
   100% {
-    transform: translate3d(-2%, -12%, 0) scale(0.96, 1);
+    transform: translate3d(-6%, -24%, 0) scale(0.94, 1.04);
   }
 }
 @keyframes jojo-lava-sink {
   0% {
-    transform: translate3d(0, -10%, 0) scale(1.05, 1);
+    transform: translate3d(4%, -22%, 0) scale(1.08, 1);
   }
   50% {
-    transform: translate3d(-4%, 5%, 0) scale(0.95, 1.1);
+    transform: translate3d(-7%, 3%, 0) scale(0.92, 1.16);
   }
   100% {
-    transform: translate3d(3%, 12%, 0) scale(1.02, 0.94);
+    transform: translate3d(5%, 24%, 0) scale(1.04, 0.9);
   }
 }
 /* Reduced motion: the rainbow colors stay, fixed at hue 0. */
