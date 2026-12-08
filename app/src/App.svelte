@@ -205,7 +205,9 @@
      negative z-index above the window's own background; overflow clips the
      20% the layer extends past the window so its drift never shows an
      edge. */
-  :global(html[data-effects~="aurora"]) .window {
+  :global(html[data-effects~="aurora"]) .window,
+  :global(html[data-effects~="starfield"]) .window,
+  :global(html[data-effects~="lava"]) .window {
     isolation: isolate;
     overflow: hidden;
   }
@@ -219,12 +221,70 @@
     mask-image: var(--jojo-aurora-mask);
     animation: jojo-aurora 60s steps(60) infinite alternate;
   }
-  :global(html[data-window-inactive]) .window::before {
+  /* The starfield effect (app.css): the theme's faint stars are fixed in its
+     bg-glow; ::before holds the brighter `stars` layer, whose opacity
+     changes once a second (steps(8) over 8 s), so the sidebar's blur is
+     redrawn at most once a second. ::after is one shooting star, a 160 px
+     streak of the `shooting-star` token that is invisible except for
+     0.9 s of every 23 s, when it crosses behind the sidebar from the upper
+     middle of the window towards the lower left. */
+  :global(html[data-effects~="starfield"]) .window::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--jojo-stars);
+    animation: jojo-twinkle 8s steps(8) infinite alternate;
+  }
+  :global(html[data-effects~="starfield"]) .window::after {
+    content: "";
+    position: absolute;
+    top: 6%;
+    left: 26%;
+    width: 160px;
+    height: 2px;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 2px;
+    background: var(--jojo-shooting-star);
+    opacity: 0;
+    animation: jojo-shooting-star 23s linear infinite;
+  }
+  /* The lava effect (app.css): two layers of soft blobs (`lava-a` on
+     ::before, `lava-b` on ::after) that rise and sink in opposite
+     directions over 90 s and 70 s, so the blobs pass through each other.
+     Like the aurora they move in one step per second. */
+  :global(html[data-effects~="lava"]) .window::before,
+  :global(html[data-effects~="lava"]) .window::after {
+    content: "";
+    position: absolute;
+    inset: -15%;
+    z-index: -1;
+    pointer-events: none;
+  }
+  :global(html[data-effects~="lava"]) .window::before {
+    background: var(--jojo-lava-a);
+    animation: jojo-lava-rise 90s steps(90) infinite alternate;
+  }
+  :global(html[data-effects~="lava"]) .window::after {
+    background: var(--jojo-lava-b);
+    animation: jojo-lava-sink 70s steps(70) infinite alternate;
+  }
+  :global(html[data-window-inactive]) .window::before,
+  :global(html[data-window-inactive]) .window::after {
     animation-play-state: paused;
   }
   @media (prefers-reduced-motion: reduce) {
-    :global(html[data-effects~="aurora"]) .window::before {
+    :global(html[data-effects~="aurora"]) .window::before,
+    :global(html[data-effects~="starfield"]) .window::before,
+    :global(html[data-effects~="lava"]) .window::before,
+    :global(html[data-effects~="lava"]) .window::after {
       animation: none;
+    }
+    /* The shooting star is left out entirely; the stars stay, fixed. */
+    :global(html[data-effects~="starfield"]) .window::after {
+      display: none;
     }
   }
   .main {

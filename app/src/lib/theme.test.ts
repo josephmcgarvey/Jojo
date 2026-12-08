@@ -74,6 +74,27 @@ describe("theme", () => {
     }
   });
 
+  it("writes Starfield's and Lava Lamp's effects and the tokens they draw", () => {
+    expect(THEMES.starfield.effects).toEqual(["starfield"]);
+    expect(THEMES.starfield.tokens.stars).toContain("radial-gradient(");
+    expect(THEMES.starfield.tokens["shooting-star"]).toContain("linear-gradient(");
+    expect(THEMES["lava-lamp"].effects).toEqual(["lava"]);
+    for (const name of ["lava-a", "lava-b"]) expect(THEMES["lava-lamp"].tokens[name], name).toContain("radial-gradient(");
+  });
+
+  // The sidebar's status dots: each state is a distinct color that stands
+  // out from the background (WCAG non-text contrast, 3:1). A state color
+  // that is not hex (Prism's hue-driven working color) is skipped.
+  it.each(Object.entries(THEMES))("%s has distinct state colors that stand out from the background", (_id, theme) => {
+    const bg = parseHex(theme.tokens.bg)!;
+    const states = ["working", "needs-you", "done", "error"].map((name) => [name, theme.tokens[name]] as const);
+    for (const [name, value] of states) {
+      const rgb = parseHex(value);
+      if (rgb) expect(contrast(rgb, bg), name).toBeGreaterThanOrEqual(3);
+    }
+    expect(new Set(states.map(([, value]) => value.toLowerCase())).size).toBe(states.length);
+  });
+
   it("falls back to Neon Glass for an unknown theme id", () => {
     expect(themeById("removed-theme")).toBe(THEMES["neon-glass"]);
   });

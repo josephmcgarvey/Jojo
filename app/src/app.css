@@ -82,6 +82,61 @@ html[data-effects~="rainbow"][data-window-inactive] {
     transform: translate3d(8%, -2%, 0) skewX(-4deg) scaleY(0.95);
   }
 }
+/* The starfield effect (Starfield, App.svelte .window::before and
+   ::after): the bright-star layer dims and brightens, and one shooting
+   star crosses the window. Both animate only opacity and transform, which
+   the compositor applies without recalculating any element's style. */
+@keyframes jojo-twinkle {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+@keyframes jojo-shooting-star {
+  0%,
+  92% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(-23deg);
+  }
+  93% {
+    opacity: 1;
+  }
+  96% {
+    opacity: 0.8;
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-420px, 180px, 0) rotate(-23deg);
+  }
+}
+/* The lava effect (Lava Lamp, App.svelte .window::before and ::after): one
+   blob layer rises while the other sinks, each stretching a little as it
+   moves. */
+@keyframes jojo-lava-rise {
+  0% {
+    transform: translate3d(0, 10%, 0) scale(1, 0.95);
+  }
+  50% {
+    transform: translate3d(3%, -4%, 0) scale(1.08, 1.12);
+  }
+  100% {
+    transform: translate3d(-2%, -12%, 0) scale(0.96, 1);
+  }
+}
+@keyframes jojo-lava-sink {
+  0% {
+    transform: translate3d(0, -10%, 0) scale(1.05, 1);
+  }
+  50% {
+    transform: translate3d(-4%, 5%, 0) scale(0.95, 1.1);
+  }
+  100% {
+    transform: translate3d(3%, 12%, 0) scale(1.02, 0.94);
+  }
+}
 /* Reduced motion: the rainbow colors stay, fixed at hue 0. */
 @media (prefers-reduced-motion: reduce) {
   html[data-effects~="rainbow"] {

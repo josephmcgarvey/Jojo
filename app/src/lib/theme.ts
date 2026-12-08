@@ -2,14 +2,20 @@
 // :root, `terminal` is the xterm.js palette (spec section 9.9). `accent` is
 // the base color the theme is drawn around (see palette.ts).
 import type { ITheme } from "@xterm/xterm";
+import amber from "../themes/amber.json";
+import candyShop from "../themes/candy-shop.json";
 import contrast from "../themes/contrast.json";
 import daylight from "../themes/daylight.json";
+import deepSea from "../themes/deep-sea.json";
 import graphite from "../themes/graphite.json";
+import lavaLamp from "../themes/lava-lamp.json";
 import parchment from "../themes/parchment.json";
 import neonGlass from "../themes/neon-glass.json";
 import phosphor from "../themes/phosphor.json";
 import porcelain from "../themes/porcelain.json";
 import prism from "../themes/prism.json";
+import starfield from "../themes/starfield.json";
+import sunsetStrip from "../themes/sunset-strip.json";
 import { uiFontStack } from "./fonts";
 import { recolorTheme } from "./palette";
 
@@ -24,6 +30,11 @@ export interface Theme {
    * data-effects attribute for app.css. "rainbow" animates --jojo-hue, which
    * the theme's tokens use in hsl() colors. "aurora" draws the theme's
    * `aurora` token as slowly drifting bands of color behind the window.
+   * "starfield" twinkles the theme's `stars` token (bright stars; the faint
+   * fixed ones are part of its bg-glow) and sends a shooting star drawn
+   * with its `shooting-star` token across the window every 23 s. "lava"
+   * drifts the theme's `lava-a` and `lava-b` tokens (two layers of soft
+   * blobs) slowly up and down in opposite directions behind the window.
    */
   effects?: string[];
 }
@@ -32,9 +43,15 @@ export interface Theme {
 export const THEMES: Record<string, Theme> = {
   "neon-glass": neonGlass as Theme,
   prism: prism as Theme,
+  "sunset-strip": sunsetStrip as Theme,
+  "deep-sea": deepSea as Theme,
+  starfield: starfield as Theme,
+  "lava-lamp": lavaLamp as Theme,
   daylight: daylight as Theme,
+  "candy-shop": candyShop as Theme,
   graphite: graphite as Theme,
   phosphor: phosphor as Theme,
+  amber: amber as Theme,
   porcelain: porcelain as Theme,
   parchment: parchment as Theme,
   contrast: contrast as Theme,

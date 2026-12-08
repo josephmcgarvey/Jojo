@@ -28,7 +28,7 @@ Jojo has four defining properties:
    the server, and the server's sessions appear in the same sidebar as local
    ones.
 4. The interface is HTML and CSS, so every color, font, border, blur and glow
-   is a theme token. Jojo ships eight themes.
+   is a theme token. Jojo ships fourteen themes.
 
 ## Installing
 
@@ -420,15 +420,21 @@ color, terminal and interface fonts, scrollback length, copy on select,
 notifications and sound, the default shell, session restore, and naming
 sessions from Claude's first prompt.
 
-Jojo has eight themes:
+Jojo has fourteen themes:
 
 | Theme | Mode | Description |
 |---|---|---|
 | Neon Glass | Dark | Translucent glass panels with blur and glow, and a violet accent. The default. |
 | Prism | Dark | Neon Glass with an animated rainbow: working sessions, the focused pane, the selected tab and session, the logo, dialog glows and the background glow cycle through the color wheel every 12 seconds. An aurora of soft, streaked glows drifts slowly behind the window. Both animations pause while the Jojo window is not the active window. |
+| Sunset Strip | Dark | Deep purple night with a magenta-to-orange sunset glow, a hot-pink accent and a soft pink neon glow on the interface text. |
+| Deep Sea | Dark | Near-black blue water lit from above, heavily blurred glass, a bioluminescent teal accent with a faint glow on the interface text, and jellyfish-pink "needs you". |
+| Starfield | Dark | A night sky of fixed faint stars and a layer of brighter stars that slowly dims and brightens, with a shooting star crossing behind the sidebar every 23 seconds. Ice-blue accent. |
+| Lava Lamp | Dark | Warm dark glass with large soft orange, red and magenta blobs that rise and sink slowly behind the window, passing through each other. |
 | Daylight | Light | The Neon Glass layout in light colors. |
+| Candy Shop | Light | Cream background, mint sidebar and lavender panels, round corners and a raspberry accent. |
 | Graphite | Dark | Flat and matte, gray throughout, color only for session states. |
 | Phosphor | Dark | Green-screen terminal: square corners, text glow, monospace interface font. |
+| Amber Terminal | Dark | Phosphor's sibling with an amber screen: square corners, warm text glow, monospace interface font. |
 | Porcelain | Light | Solid white panels with soft shadows and a cobalt accent. |
 | Parchment | Light | Warm cream paper with sepia-brown text and a burnt-sienna accent; solid panels and a faint warm background glow. |
 | Contrast | Dark | Black and white, 2-pixel borders, yellow focus and orange "needs you". |
@@ -437,8 +443,10 @@ The base color setting recolors the accent of any theme. The resulting colors
 are adjusted to keep text readable (at least 4.5:1 contrast for
 accent-colored text). The interface font option **Theme default** uses each
 theme's own font; any other choice applies to every theme. Prism's rainbow
-does not follow the base color, and animations stop when reduced motion is
-on (Windows **Show animations** off, macOS **Reduce motion** on).
+does not follow the base color. The animations of Prism, Starfield and Lava
+Lamp pause while the Jojo window is not the active window and stop when
+reduced motion is on (Windows **Show animations** off, macOS **Reduce
+motion** on); Starfield then also leaves out the shooting star.
 
 ### Moving a setup to another computer
 
