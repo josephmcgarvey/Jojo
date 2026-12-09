@@ -32,7 +32,7 @@ import { LOCAL_MACHINE, sendControl, sendInput, subscribe } from "../wire/bridge
 import { newUlid } from "../wire/ulid";
 import { askConfirm } from "./dialog.svelte";
 import { allTerminals, terminalControls } from "../terminal/registry";
-import { applyControl, clearConnectionErrors, emptyModel, type Model } from "./reducer";
+import { applyControl, clearConnectionErrors, emptyModel, reattachable, type Model } from "./reducer";
 import {
   busyStateText,
   canCompact,
@@ -374,10 +374,13 @@ function handleControl(machine: string, msg: ControlMsg): void {
   }
 
   // Sessions carries every session's current attachable value; reattach only
-  // once it has been applied, so a reconnect does not race an Attach against
-  // stale attachable state from before the daemon restarted.
+  // once it has been applied, and only the sessions it says are attachable.
+  // A pane of a session from a previous jojod is still registered with the
+  // router at this point (it remounts as a no-screen pane afterwards), and
+  // jojod would refuse its Attach with "session has no screen".
   if (msg.type === "Sessions") {
-    router.reattachAll((sessionId) => machineOfSession(sessionId) === machine);
+    const current = app.models[machine] ?? emptyModel();
+    router.reattachAll((sessionId) => machineOfSession(sessionId) === machine && reattachable(current, sessionId));
     restoreEndedSessions(machine);
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionInfo } from "../protocol/SessionInfo";
-import { applyControl, clearConnectionErrors, emptyModel } from "./reducer";
+import { applyControl, clearConnectionErrors, emptyModel, reattachable } from "./reducer";
 
 const project = { id: "P1", path: "C:\\work\\app", name: "app" };
 function session(id: string, over: Partial<SessionInfo> = {}): SessionInfo {
@@ -59,6 +59,16 @@ describe("applyControl", () => {
     expect(m.lastError).toBeNull();
     const other = applyControl(emptyModel(), { type: "Error", request: "RenameSession", message: "unknown session", session_id: "S1" });
     expect(other.lastError).toEqual({ request: "RenameSession", message: "unknown session", session_id: "S1" });
+  });
+
+  it("reattaches only the sessions a restarted jojod still has a screen for", () => {
+    const before = applyControl(emptyModel(), { type: "Sessions", sessions: [session("S1", { attachable: true }), session("S2", { attachable: true })] });
+    expect(reattachable(before, "S1")).toBe(true);
+    // jojod restarted: S1 ran in the previous jojod, S2 was restored, S3 is unknown.
+    const after = applyControl(before, { type: "Sessions", sessions: [session("S1", { attachable: false }), session("S2", { attachable: true })] });
+    expect(reattachable(after, "S1")).toBe(false);
+    expect(reattachable(after, "S2")).toBe(true);
+    expect(reattachable(after, "S3")).toBe(false);
   });
 
   it("clears only connection errors on reconnect", () => {

@@ -15,6 +15,17 @@ export function emptyModel(): Model {
   return { projects: {}, sessions: {}, lastError: null };
 }
 
+/**
+ * True when jojod holds a screen for the session, so an Attach can succeed.
+ * After jojod restarts, its Sessions reply marks the sessions of the
+ * previous jojod not attachable; their panes are still mounted and
+ * registered with the router until Svelte remounts them as no-screen panes,
+ * so the reattach that follows the reply skips them with this check.
+ */
+export function reattachable(model: Model, sessionId: string): boolean {
+  return model.sessions[sessionId]?.attachable === true;
+}
+
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   const { [key]: _removed, ...rest } = record;
   return rest;
