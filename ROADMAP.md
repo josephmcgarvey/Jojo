@@ -235,3 +235,54 @@ always-on machine, which requires separating `bridge.rs` from Tauri.
 On iOS the page still needs a one-pane phone layout, a row of Esc, Ctrl,
 Tab and arrow keys above the keyboard, and reconnection after iOS suspends
 it.
+
+## 11. Connecting to other machines without SSH
+
+**Status:** possible feature raised by the user on 2026-12-10; not agreed.
+
+The app reaches another machine today by running
+`ssh <host> ~/.local/bin/jojod attach --stdio` (`crates/jojod/src/attach.rs`),
+which relays bytes between the SSH channel and jojod's local socket. jojod
+listens only on a named pipe opened with `reject_remote_clients(true)` on
+Windows and a Unix socket on macOS and Linux
+(`crates/jojod/src/transport.rs`). SSH provides the encryption, the user's
+authentication, starting jojod, and the installs and upgrades in
+`app/src-tauri/src/install.rs`.
+
+The idea is that the app connects directly to jojod on every machine on the
+user's Hyperlocal mesh, with no SSH. This needs:
+
+1. A TCP listener in jojod bound only to the machine's Hyperlocal address
+   (for example `100.100.0.7`), never `0.0.0.0`. It could share the listener
+   planned for the web version in entry 10.
+2. Authentication in jojod. WireGuard proves a packet came from a mesh
+   peer, not which user sent it, and shared servers such as
+   `dev-team-server-hyperlocal` have other people's devices on the mesh.
+3. Encryption between the app and jojod (Noise or mutual TLS), so the
+   connection does not depend only on WireGuard.
+4. jojod started at boot as a service (a systemd user unit, a launchd agent
+   or a Windows startup task), because nothing would start it over SSH.
+5. Installs and upgrades without SSH: jojod updating itself, or upgrades
+   pushed over the authenticated connection.
+
+Two ways to authenticate were considered:
+
+1. **Account login.** The app and every jojod sign in to an identity
+   provider (for example GitHub through the OAuth device flow), and jojod
+   accepts a token belonging to the same account. Every machine then
+   receives a reusable token that a compromised machine could replay
+   against the others, and tokens signed by Jojo itself would need a server
+   to run.
+2. **Device keys paired once (preferred).** Each jojod and each copy of the
+   app generates an Ed25519 key, and the user pairs them once by entering a
+   short code the machine shows. Every connection then authenticates both
+   sides by key. No server is needed and no shared secret leaves a device.
+   An account login could later distribute paired keys between the user's
+   devices.
+
+Building it would let Windows machines be remotes without an OpenSSH
+server, and remove the dependence on `~/.ssh/config`, ssh-agent and the
+password prompt. The risk is that jojod would accept network connections
+that run shells as the user, so a flaw in its authentication would grant a
+remote shell; SSH's authentication has had decades of review that this code
+would not.
