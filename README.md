@@ -228,8 +228,16 @@ and hovering it shows the reason. Other interactions:
    sessions within their project). The state strip, the switcher and next
    and previous session follow the sidebar's order, which is saved in
    `layout.json`.
-2. Double-click a tab, project or session name to rename it.
-3. Typing `exit` in a shell closes its pane.
+2. Drag a tab down onto a pane of the visible tab to merge the two tabs.
+   The pane is split on the side nearest the pointer (left, right, top or
+   bottom), the highlighted half shows where the dragged tab's panes will
+   go, and the dragged tab keeps its own arrangement inside that half and
+   then closes. A tab holds at most four panes; when the two tabs together
+   have more, the highlight is dashed red and releasing does nothing. To
+   merge into another tab, select it first, then drag the other tab onto
+   one of its panes.
+3. Double-click a tab, project or session name to rename it.
+4. Typing `exit` in a shell closes its pane.
 
 ### Files, images and the clipboard
 

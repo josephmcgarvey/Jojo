@@ -5,6 +5,7 @@ import {
   countPanes,
   equalize,
   filterPanes,
+  graftTree,
   isFull,
   MAX_PANES,
   MIN_SHARE,
@@ -189,5 +190,32 @@ describe("applyPreset", () => {
 
   it("leaves a single pane unchanged", () => {
     expect(applyPreset(a, "grid", "A")).toBe(a);
+  });
+});
+
+describe("graftTree", () => {
+  it("places a single pane on each side of the target", () => {
+    expect(graftTree(a, "A", b, "left")).toEqual(split("row", [b, a]));
+    expect(graftTree(a, "A", b, "right")).toEqual(split("row", [a, b]));
+    expect(graftTree(a, "A", b, "top")).toEqual(split("column", [b, a]));
+    expect(graftTree(a, "A", b, "bottom")).toEqual(split("column", [a, b]));
+  });
+
+  it("keeps the grafted tree's arrangement inside the target's half", () => {
+    const incoming = split("row", [b, c]);
+    expect(graftTree(a, "A", incoming, "bottom")).toEqual(split("column", [a, incoming]));
+  });
+
+  it("splits only the target's share of its parent", () => {
+    const root = split("row", [a, b], [0.6, 0.4]);
+    expect(graftTree(root, "B", c, "right")).toEqual(split("row", [a, b, c], [0.6, 0.2, 0.2]));
+  });
+
+  it("refuses a missing target, a shared pane, and more than MAX_PANES panes", () => {
+    expect(graftTree(a, "Z", b, "left")).toBeNull();
+    expect(graftTree(split("row", [a, b]), "A", b, "left")).toBeNull();
+    const three = split("row", [a, b, c]);
+    expect(graftTree(three, "A", split("column", [pane("D"), pane("E")]), "top")).toBeNull();
+    expect(countPanes(graftTree(three, "A", pane("D"), "top")!)).toBe(MAX_PANES);
   });
 });

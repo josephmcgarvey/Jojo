@@ -132,6 +132,32 @@ export function splitPane(root: LayoutNode, targetId: string, newId: string, dir
   return normalize(insertBeside(root, targetId, newId, direction));
 }
 
+/** Which side of a pane a dropped tab lands on. */
+export type DropSide = "left" | "right" | "top" | "bottom";
+
+function graftBeside(node: LayoutNode, targetId: string, subtree: LayoutNode, side: DropSide): LayoutNode {
+  if (node.type === "pane") {
+    if (node.session_id !== targetId) return node;
+    const direction: SplitDirection = side === "left" || side === "right" ? "row" : "column";
+    return split(direction, side === "left" || side === "top" ? [subtree, node] : [node, subtree]);
+  }
+  return { ...node, children: node.children.map((child) => graftBeside(child, targetId, subtree, side)) };
+}
+
+/**
+ * Places a whole tree (another tab's layout, arrangement kept) on one side
+ * of `targetId`: the target's space is split in two, the tree taking the
+ * left, right, top or bottom half. Returns null when the target is missing,
+ * the two trees share a pane, or together they hold more than MAX_PANES.
+ */
+export function graftTree(root: LayoutNode, targetId: string, subtree: LayoutNode, side: DropSide): LayoutNode | null {
+  if (!containsPane(root, targetId)) return null;
+  const incoming = paneIds(subtree);
+  if (incoming.some((id) => containsPane(root, id))) return null;
+  if (countPanes(root) + incoming.length > MAX_PANES) return null;
+  return normalize(graftBeside(root, targetId, subtree, side));
+}
+
 export function removePane(root: LayoutNode, sessionId: string): LayoutNode | null {
   return filterPanes(root, (id) => id !== sessionId);
 }

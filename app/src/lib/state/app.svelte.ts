@@ -20,7 +20,7 @@ import { LOCAL_LABEL } from "../platform";
 import { focusNeighbor, layoutRects, type FocusDirection } from "../layout/geometry";
 import { reconcileMachine } from "../layout/reconcile";
 import * as tabs from "../layout/tabs";
-import { isFull, paneIds, type LayoutNode, type LayoutPreset, type SplitDirection } from "../layout/tree";
+import { isFull, paneIds, type DropSide, type LayoutNode, type LayoutPreset, type SplitDirection } from "../layout/tree";
 import type { ControlMsg } from "../protocol/ControlMsg";
 import type { ProjectInfo } from "../protocol/ProjectInfo";
 import type { SearchHit } from "../protocol/SearchHit";
@@ -499,6 +499,11 @@ export function selectTab(tabId: string): void {
 /** Moves a tab of the current project to a drop position in the tab bar (see tabs.reorderTab). */
 export function reorderTab(tabId: string, toIndex: number): void {
   updateCurrentProject((p) => tabs.reorderTab(p, tabId, toIndex));
+}
+
+/** Drag a tab onto a pane of another tab: merges it on that side of the pane (see tabs.mergeTab). */
+export function mergeTabInto(sourceTabId: string, targetTabId: string, besideId: string, side: DropSide): boolean {
+  return updateCurrentProject((p) => tabs.mergeTab(p, sourceTabId, targetTabId, besideId, side));
 }
 
 export function cycleTab(delta: 1 | -1): void {

@@ -10,6 +10,7 @@ import {
   containsPane,
   countPanes,
   equalize,
+  graftTree,
   MAX_PANES,
   pane,
   paneIds,
@@ -17,6 +18,7 @@ import {
   replacePane,
   splitPane,
   swapPanes,
+  type DropSide,
   type LayoutNode,
   type LayoutPreset,
   type SplitDirection,
@@ -180,6 +182,29 @@ export function moveBeside(
   if (!source || !target || source.id === target.id) return null;
   if (countPanes(target.root) >= MAX_PANES || !containsPane(target.root, besideId)) return null;
   return splitBeside(removeSession(project, sessionId), targetTabId, besideId, sessionId, direction);
+}
+
+/**
+ * Drag a tab onto a pane: the source tab's whole layout lands on `side` of
+ * `besideId` in the target tab, and the source tab closes. The target tab
+ * becomes active, unzoomed, with the source tab's focused pane focused.
+ * Returns null when the tabs are the same or missing, the target does not
+ * hold `besideId`, or the merged tab would exceed MAX_PANES.
+ */
+export function mergeTab(
+  project: ProjectLayout,
+  sourceTabId: string,
+  targetTabId: string,
+  besideId: string,
+  side: DropSide,
+): ProjectLayout | null {
+  const source = findTab(project, sourceTabId);
+  const target = findTab(project, targetTabId);
+  if (!source || !target || source.id === target.id) return null;
+  const root = graftTree(target.root, besideId, source.root, side);
+  if (!root) return null;
+  const merged = putTab(project, { ...target, root, focused: source.focused, zoomed: null });
+  return { tabs: merged.tabs.filter((t) => t.id !== source.id), active_tab: target.id };
 }
 
 /** Spec 9.4, Move to ▸ other tab: the pane goes to the right of the target's focused pane. */

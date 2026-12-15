@@ -8,6 +8,7 @@ import {
   emptyProject,
   equalizeTab,
   focusSession,
+  mergeTab,
   moveBeside,
   moveToNewTab,
   moveToTab,
@@ -246,5 +247,29 @@ describe("reorderTab", () => {
     const p = project(["a", "b", "c"], "a");
     expect(order(reorderTab(p, "a", 99))).toBe("bca");
     expect(order(reorderTab(p, "c", -5))).toBe("cab");
+  });
+});
+
+describe("mergeTab", () => {
+  it("lands the source tab's layout beside the pane and closes the source tab", () => {
+    const p = project(tab("T1", pane("A"), "A"), tab("T2", split("row", [pane("B"), pane("C")]), "C"));
+    const merged = mergeTab(p, "T2", "T1", "A", "bottom")!;
+    expect(merged.tabs.map((t) => t.id)).toEqual(["T1"]);
+    expect(merged.active_tab).toBe("T1");
+    expect(merged.tabs[0].root).toEqual(split("column", [pane("A"), split("row", [pane("B"), pane("C")])]));
+    expect(merged.tabs[0].focused).toBe("C");
+  });
+
+  it("unzooms the target tab", () => {
+    const p = project(tab("T1", split("row", [pane("A"), pane("B")]), "A", { zoomed: "A" }), tab("T2", pane("C"), "C"));
+    expect(mergeTab(p, "T2", "T1", "A", "left")!.tabs[0].zoomed).toBeNull();
+  });
+
+  it("refuses the same tab, a pane outside the target, and a full result", () => {
+    const p = project(pair(), tab("T2", pane("C"), "C"));
+    expect(mergeTab(p, "T1", "T1", "A", "left")).toBeNull();
+    expect(mergeTab(p, "T2", "T1", "C", "left")).toBeNull();
+    const full = project(tab("T1", split("row", [pane("A"), pane("B"), pane("C")]), "A"), tab("T2", split("row", [pane("D"), pane("E")]), "D"));
+    expect(mergeTab(full, "T2", "T1", "A", "top")).toBeNull();
   });
 });
