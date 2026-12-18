@@ -286,3 +286,61 @@ password prompt. The risk is that jojod would accept network connections
 that run shells as the user, so a flaw in its authentication would grant a
 remote shell; SSH's authentication has had decades of review that this code
 would not.
+
+## 12. Jojo Pro: teams and shared machines
+
+**Status:** possible feature raised by the user on 2026-12-18; not agreed.
+
+Jojo is free and open source under the MIT license (`LICENSE`). Jojo Pro
+would be a paid subscription that adds teams. The free app would keep every
+feature it has today; Pro would add only the team features below.
+
+Accounts would be managed in a Filament admin panel added to
+jojo.joemcgarvey.com, the Laravel site that already runs the Jojo website on
+mcg/filament-cms. The panel would be multitenant: each subscribing team is a
+tenant, and the subscriber who pays is that tenant's owner. Subscribers would
+sign in to the panel to:
+
+1. Manage the subscription (plan, seats, billing).
+2. Invite teammates and remove them, and assign each one a role.
+3. Register shared machines: a name, a host, and the teammates allowed to
+   use it.
+
+The app would sign in to the same account, download the team's shared
+machines, and list them alongside the machines in the user's own
+`machines.toml` (`app/src-tauri/src/config.rs`).
+
+How a teammate connects to a shared machine is undecided. The app reaches a
+machine today by running `ssh <host> ~/.local/bin/jojod attach --stdio` with
+the user's own SSH key. Three options exist:
+
+1. **Each teammate uses their own key.** The panel shares only the machine's
+   name and host. Each teammate needs their own account on the server, or
+   their public key in an existing account's `authorized_keys`. Nothing
+   secret passes through jojo.joemcgarvey.com, and removing a teammate means
+   removing their key on every server. The panel could collect each
+   teammate's public key and show the `authorized_keys` lines to install,
+   but would not install them.
+2. **The team shares one key.** The panel stores a private key and hands it
+   to every teammate's app. This is the simplest to set up, but the key
+   leaves the panel on every device, cannot be revoked for one person, and
+   a breach of jojo.joemcgarvey.com would expose every team's servers.
+3. **No SSH, using entry 11.** jojod accepts direct connections over
+   Hyperlocal, and the panel acts as the authority that tells each jojod
+   which teammates' device keys to accept. Removing a teammate in the panel
+   would revoke their access on every machine. This depends on entry 11
+   being built first, and makes jojo.joemcgarvey.com part of every
+   connection's authorization.
+
+Questions to settle before building:
+
+1. Which of the three connection options to use.
+2. Whether teammates on the same machine see each other's sessions, and
+   whether one teammate can attach to a session another started. jojod
+   today runs as a single OS user, and every session it runs belongs to
+   that user.
+3. Which payment provider bills the subscription.
+4. What the free app does when a Pro subscription lapses: hide the shared
+   machines, or keep them read-only.
+5. Whether the Pro code lives in the public repository or in a separate
+   private one, given that the app is MIT licensed.
