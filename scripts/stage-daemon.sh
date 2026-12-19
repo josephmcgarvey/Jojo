@@ -10,7 +10,8 @@
 #
 # It also builds the Linux daemons the app installs on remote machines (spec
 # 8.2 step 4) with cargo-zigbuild, always in release, and stages them as
-# jojod-linux-x86_64 and jojod-linux-aarch64. A release staging fails without
+# jojod-linux-x86_64, jojod-linux-aarch64, jojod-macos-x86_64 and
+# jojod-macos-aarch64. A release staging fails without
 # cargo-zigbuild; a debug staging warns and leaves remote machines unavailable.
 set -euo pipefail
 profile="${1:-debug}"
@@ -33,15 +34,15 @@ find "$dest" -maxdepth 1 -type f ! -name .gitkeep -delete
 cp "$built" "$dest/jojod"
 
 if command -v cargo-zigbuild > /dev/null; then
-  for pair in x86_64-unknown-linux-musl:jojod-linux-x86_64 aarch64-unknown-linux-musl:jojod-linux-aarch64; do
+  for pair in x86_64-unknown-linux-musl:jojod-linux-x86_64 aarch64-unknown-linux-musl:jojod-linux-aarch64 \n    x86_64-apple-darwin:jojod-macos-x86_64 aarch64-apple-darwin:jojod-macos-aarch64; do
     triple="${pair%%:*}"
     cargo zigbuild -p jojod --release --target "$triple"
     cp "target/$triple/release/jojod" "$dest/${pair##*:}"
   done
 elif [ "$profile" = release ]; then
-  echo "cargo-zigbuild is required to build the Linux daemons (cargo install cargo-zigbuild --locked)." >&2
+  echo "cargo-zigbuild is required to build the remote daemons (cargo install cargo-zigbuild --locked)." >&2
   exit 1
 else
-  echo "warning: cargo-zigbuild not found: the Linux daemons are not staged, so remote machines cannot be added." >&2
+  echo "warning: cargo-zigbuild not found: the remote daemons are not staged, so remote machines cannot be added." >&2
 fi
 ls -l "$dest"

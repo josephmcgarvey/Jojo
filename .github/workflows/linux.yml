@@ -49,7 +49,7 @@ jobs:
             librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev pkg-config build-essential file patchelf
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-musl
+          targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,x86_64-apple-darwin,aarch64-apple-darwin
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:

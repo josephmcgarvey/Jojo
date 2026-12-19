@@ -24,7 +24,7 @@ Jojo has four defining properties:
    you"), done or in error. The window shows the state on every pane, tab and
    sidebar row, and sends a desktop notification when a session you are not
    looking at changes state.
-3. Linux servers can be added as remote locations. Jojo installs `jojod` on
+3. Linux servers and Macs can be added as remote locations. Jojo installs `jojod` on
    the server, and the server's sessions appear in the same sidebar as local
    ones.
 4. The interface is HTML and CSS, so every color, font, border, blur and glow
@@ -351,8 +351,9 @@ to another, use **Export configuration…** and **Import configuration…** (see
 
 ### Remote locations
 
-**Remote location** at the bottom of the sidebar adds a Linux server
-(x86_64 or aarch64). Jojo runs the system `ssh`, and the dialog's
+**Remote location** at the bottom of the sidebar adds a Linux server or a
+Mac (x86_64 or aarch64). A Mac needs Remote Login turned on in System
+Settings > General > Sharing. Jojo runs the system `ssh`, and the dialog's
 **Sign in with** setting offers two ways in:
 
 1. **SSH key**: a host alias from `~/.ssh/config` (or `user@host`) whose key

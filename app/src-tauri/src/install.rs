@@ -25,6 +25,8 @@ pub fn binary_for_platform(uname: &str) -> Option<&'static str> {
     match uname.trim() {
         "Linux x86_64" => Some("jojod-linux-x86_64"),
         "Linux aarch64" | "Linux arm64" => Some("jojod-linux-aarch64"),
+        "Darwin arm64" => Some("jojod-macos-aarch64"),
+        "Darwin x86_64" => Some("jojod-macos-x86_64"),
         _ => None,
     }
 }
@@ -136,7 +138,7 @@ pub const WINDOWS_INSTALL_UNSUPPORTED: &str =
 pub async fn install(target: &SshTarget, daemon_dir: &Path, allow_restart: bool, mut report: impl FnMut(InstallStep)) -> Result<(), String> {
     let host = target.host.as_str();
     // Every step below is a POSIX shell command (uname, mkdir and cat,
-    // loginctl, command -v), and a Linux jojod would be uploaded.
+    // loginctl, command -v), and a Linux or macOS jojod would be uploaded.
     if target.windows {
         return Err(fail(&mut report, "connect", WINDOWS_INSTALL_UNSUPPORTED.to_owned()));
     }
@@ -328,7 +330,8 @@ mod tests {
     fn maps_platforms_to_bundled_binaries() {
         assert_eq!(binary_for_platform("Linux x86_64\n"), Some("jojod-linux-x86_64"));
         assert_eq!(binary_for_platform("Linux aarch64"), Some("jojod-linux-aarch64"));
-        assert_eq!(binary_for_platform("Darwin arm64"), None);
+        assert_eq!(binary_for_platform("Darwin arm64"), Some("jojod-macos-aarch64"));
+        assert_eq!(binary_for_platform("Darwin x86_64"), Some("jojod-macos-x86_64"));
         assert_eq!(binary_for_platform("Linux armv7l"), None);
     }
 

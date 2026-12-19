@@ -143,7 +143,7 @@
 <div class="scrim jojo-scrim" onkeydown={onKeydown}>
   <div class="dialog jojo-modal" role="dialog" aria-modal="true" aria-labelledby="add-machine-title">
     <h2 id="add-machine-title">Add remote location</h2>
-    <p class="hint">A Linux server (x86_64 or aarch64) reached over SSH. Jojo installs <code>~/.local/bin/jojod</code> there.</p>
+    <p class="hint">A Linux server or a Mac (x86_64 or aarch64) reached over SSH. Jojo installs <code>~/.local/bin/jojod</code> there.</p>
     <div class="signin" role="radiogroup" aria-label="Sign in with">
       <span>Sign in with</span>
       <label class="choice"><input type="radio" bind:group={signInWith} value="key" disabled={running || done} /> SSH key</label>
